@@ -74,7 +74,7 @@ func roleResource(ctx context.Context, role *sentinelone.Role) (*v2.Resource, er
 }
 
 func (r *roleResourceType) List(ctx context.Context, parentId *v2.ResourceId, pToken *pagination.Token) ([]*v2.Resource, string, annotations.Annotations, error) {
-	bag, page, err := parsePageToken(pToken.Token, &v2.ResourceId{ResourceType: resourceTypeRole.Id})
+	bag, page, seen, err := parseSeenPageToken(pToken.Token, &v2.ResourceId{ResourceType: resourceTypeRole.Id})
 	if err != nil {
 		return nil, "", nil, err
 	}
@@ -151,6 +151,7 @@ func (r *roleResourceType) List(ctx context.Context, parentId *v2.ResourceId, pT
 		return nil, "", nil, fmt.Errorf("unexpected resource type while fetching roles")
 	}
 
+	// Roles come from several sources and every holder repeats them, so emit each role ID once.
 	var rv []*v2.Resource
 	for _, role := range allRoles {
 		roleCopy := role
@@ -159,10 +160,14 @@ func (r *roleResourceType) List(ctx context.Context, parentId *v2.ResourceId, pT
 			return nil, "", nil, err
 		}
 
+		if _, ok := seen[rr.Id.Resource]; ok {
+			continue
+		}
+		seen[rr.Id.Resource] = struct{}{}
 		rv = append(rv, rr)
 	}
 
-	pageToken, err := bag.Marshal()
+	pageToken, err := marshalSeenPageToken(bag, seen)
 	if err != nil {
 		return nil, "", nil, err
 	}
@@ -265,9 +270,9 @@ func (r *roleResourceType) Grants(ctx context.Context, resource *v2.Resource, pT
 	return rv, pageToken, nil, nil
 }
 
-func roleBuilder(client *sentinelone.Client) *roleResourceType {
+func roleBuilder(client *sentinelone.Client, useRBAC bool) *roleResourceType {
 	return &roleResourceType{
-		resourceType: resourceTypeRole,
+		resourceType: roleResourceTypeFor(useRBAC),
 		client:       client,
 	}
 }

@@ -1,0 +1,308 @@
+package connector
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"sort"
+	"strconv"
+	"strings"
+	"testing"
+
+	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
+	"github.com/conductorone/baton-sdk/pkg/annotations"
+	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
+	"github.com/conductorone/baton-sdk/pkg/pagination"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+)
+
+// Fixture tenant: two accounts, one site per account, one predefined role (r1) and
+// one custom role (r2) that only appears in principals' scopeRoles.
+const fixturePageSize = 1
+
+type fixtureScopeRole struct {
+	ID          string `json:"id"`
+	RoleID      string `json:"roleId"`
+	RoleName    string `json:"roleName"`
+	AccountName string `json:"accountName"`
+	SiteName    string `json:"siteName,omitempty"`
+}
+
+type fixturePrincipal struct {
+	ID         string             `json:"id"`
+	Email      string             `json:"email,omitempty"`
+	FullName   string             `json:"fullName,omitempty"`
+	Name       string             `json:"name,omitempty"`
+	Scope      string             `json:"scope"`
+	ScopeRoles []fixtureScopeRole `json:"scopeRoles"`
+}
+
+var (
+	fixtureAccounts = []map[string]any{
+		{"id": "1001", "name": "Acc One", "accountType": "Paid"},
+		{"id": "1002", "name": "Acc Two", "accountType": "Paid"},
+	}
+	fixtureSites = []map[string]any{
+		{"id": "2001", "name": "Site One", "accountId": "1001", "siteType": "Paid"},
+		{"id": "2002", "name": "Site Two", "accountId": "1002", "siteType": "Paid"},
+	}
+	fixtureSiteAccount = map[string]string{"2001": "1001", "2002": "1002"}
+	fixtureRoles       = []map[string]any{
+		{"id": "r1", "name": "Admin"},
+	}
+	fixtureUsers = []fixturePrincipal{
+		{ID: "u1", Email: "u1@example.com", FullName: "User One", Scope: "account", ScopeRoles: []fixtureScopeRole{
+			{ID: "1001", RoleID: "r1", RoleName: "Admin", AccountName: "Acc One"},
+		}},
+		{ID: "u2", Email: "u2@example.com", FullName: "User Two", Scope: "site", ScopeRoles: []fixtureScopeRole{
+			{ID: "2001", RoleID: "r2", RoleName: "Custom", AccountName: "Acc One", SiteName: "Site One"},
+		}},
+		{ID: "u3", Email: "u3@example.com", FullName: "User Three", Scope: "account", ScopeRoles: []fixtureScopeRole{
+			{ID: "1001", RoleID: "r2", RoleName: "Custom", AccountName: "Acc One"},
+			{ID: "2002", RoleID: "r1", RoleName: "Admin", AccountName: "Acc Two", SiteName: "Site Two"},
+		}},
+	}
+	fixtureServiceUsers = []fixturePrincipal{
+		{ID: "su1", Name: "Service One", Scope: "account", ScopeRoles: []fixtureScopeRole{
+			{ID: "1002", RoleID: "r1", RoleName: "Admin", AccountName: "Acc Two"},
+		}},
+	}
+)
+
+// principalMatches mimics the API filters. A siteIds filter also returns account-level
+// principals of the site's account, so tests catch account-to-site leakage.
+func principalMatches(p fixturePrincipal, q map[string]string) bool {
+	if v := q["roleIds"]; v != "" {
+		found := false
+		for _, sr := range p.ScopeRoles {
+			if sr.RoleID == v {
+				found = true
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	if v := q["accountIds"]; v != "" {
+		found := false
+		for _, sr := range p.ScopeRoles {
+			if sr.ID == v || fixtureSiteAccount[sr.ID] == v {
+				found = true
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	if v := q["siteIds"]; v != "" {
+		found := false
+		for _, sr := range p.ScopeRoles {
+			if sr.ID == v || sr.ID == fixtureSiteAccount[v] {
+				found = true
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
+func paginate[T any](items []T, cursorParam string) ([]T, string) {
+	start := 0
+	if cursorParam != "" {
+		start, _ = strconv.Atoi(cursorParam)
+	}
+	end := start + fixturePageSize
+	if end >= len(items) {
+		return items[start:], ""
+	}
+	return items[start:end], strconv.Itoa(end)
+}
+
+func newFixtureServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := map[string]string{}
+		for k := range r.URL.Query() {
+			q[k] = r.URL.Query().Get(k)
+		}
+		path := strings.TrimPrefix(r.URL.Path, "/web/api/v2.1/")
+
+		var data any
+		var next string
+		switch path {
+		case "accounts":
+			data, next = paginate(fixtureAccounts, q["cursor"])
+		case "sites":
+			var sites []map[string]any
+			for _, s := range fixtureSites {
+				if q["accountIds"] == "" || s["accountId"] == q["accountIds"] {
+					sites = append(sites, s)
+				}
+			}
+			var page []map[string]any
+			page, next = paginate(sites, q["cursor"])
+			data = map[string]any{"sites": page}
+		case "rbac/roles":
+			data, next = paginate(fixtureRoles, q["cursor"])
+		case "users", "service-users":
+			src := fixtureUsers
+			if path == "service-users" {
+				src = fixtureServiceUsers
+			}
+			var matched []fixturePrincipal
+			for _, p := range src {
+				if principalMatches(p, q) {
+					matched = append(matched, p)
+				}
+			}
+			data, next = paginate(matched, q["cursor"])
+		default:
+			http.NotFound(w, r)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data":       data,
+			"pagination": map[string]any{"nextCursor": next},
+		})
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+type syncOutput struct {
+	ResourceTypes []string `json:"resource_types"`
+	Resources     []string `json:"resources"`
+	Entitlements  []string `json:"entitlements"`
+	Grants        []string `json:"grants"`
+}
+
+func canonicalJSON(t *testing.T, m proto.Message) string {
+	t.Helper()
+	b, err := protojson.Marshal(m)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var v any
+	if err := json.Unmarshal(b, &v); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	out, err := json.Marshal(v)
+	if err != nil {
+		t.Fatalf("remarshal: %v", err)
+	}
+	return string(out)
+}
+
+// runSync drives the syncers the way the SDK does: every type is listed without a parent,
+// then child types are listed under each resource that declares them.
+func runSync(t *testing.T, ctx context.Context, syncers []connectorbuilder.ResourceSyncer) syncOutput {
+	t.Helper()
+	byType := map[string]connectorbuilder.ResourceSyncer{}
+	var out syncOutput
+	for _, s := range syncers {
+		rt := s.ResourceType(ctx)
+		byType[rt.Id] = s
+		out.ResourceTypes = append(out.ResourceTypes, canonicalJSON(t, rt))
+	}
+
+	var all []*v2.Resource
+	listAll := func(s connectorbuilder.ResourceSyncer, parent *v2.ResourceId) []*v2.Resource {
+		var rv []*v2.Resource
+		token := ""
+		for i := 0; ; i++ {
+			if i > 100 {
+				t.Fatalf("list pagination did not terminate for %s", s.ResourceType(ctx).Id)
+			}
+			res, next, _, err := s.List(ctx, parent, &pagination.Token{Token: token})
+			if err != nil {
+				t.Fatalf("list %s: %v", s.ResourceType(ctx).Id, err)
+			}
+			rv = append(rv, res...)
+			if next == "" {
+				return rv
+			}
+			token = next
+		}
+	}
+
+	var queue []*v2.Resource
+	for _, s := range syncers {
+		queue = append(queue, listAll(s, nil)...)
+	}
+	for len(queue) > 0 {
+		r := queue[0]
+		queue = queue[1:]
+		all = append(all, r)
+		annos := annotations.Annotations(r.Annotations)
+		for _, a := range annos {
+			child := &v2.ChildResourceType{}
+			if a.MessageIs(child) {
+				if err := a.UnmarshalTo(child); err != nil {
+					t.Fatalf("child annotation: %v", err)
+				}
+				s, ok := byType[child.ResourceTypeId]
+				if !ok {
+					t.Fatalf("no syncer for child type %s", child.ResourceTypeId)
+				}
+				queue = append(queue, listAll(s, r.Id)...)
+			}
+		}
+	}
+
+	for _, r := range all {
+		out.Resources = append(out.Resources, canonicalJSON(t, r))
+		s := byType[r.Id.ResourceType]
+		rtAnnos := annotations.Annotations(s.ResourceType(ctx).Annotations)
+		if rtAnnos.Contains(&v2.SkipEntitlementsAndGrants{}) {
+			continue
+		}
+
+		token := ""
+		for i := 0; ; i++ {
+			if i > 100 {
+				t.Fatalf("entitlements pagination did not terminate")
+			}
+			ents, next, _, err := s.Entitlements(ctx, r, &pagination.Token{Token: token})
+			if err != nil {
+				t.Fatalf("entitlements %s: %v", r.Id.Resource, err)
+			}
+			for _, e := range ents {
+				out.Entitlements = append(out.Entitlements, canonicalJSON(t, e))
+			}
+			if next == "" {
+				break
+			}
+			token = next
+		}
+
+		token = ""
+		for i := 0; ; i++ {
+			if i > 100 {
+				t.Fatalf("grants pagination did not terminate")
+			}
+			grants, next, _, err := s.Grants(ctx, r, &pagination.Token{Token: token})
+			if err != nil {
+				t.Fatalf("grants %s: %v", r.Id.Resource, err)
+			}
+			for _, g := range grants {
+				out.Grants = append(out.Grants, canonicalJSON(t, g))
+			}
+			if next == "" {
+				break
+			}
+			token = next
+		}
+	}
+
+	// Duplicates are kept so repeated resources show up in the golden output.
+	for _, l := range []*[]string{&out.ResourceTypes, &out.Resources, &out.Entitlements, &out.Grants} {
+		sort.Strings(*l)
+	}
+	return out
+}

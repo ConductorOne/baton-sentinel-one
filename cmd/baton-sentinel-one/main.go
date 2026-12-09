@@ -25,7 +25,7 @@ func main() {
 		"baton-sentinel-one",
 		getConnector,
 		cfg.Config,
-		connectorrunner.WithDefaultCapabilitiesConnectorBuilder(&connector.SentinelOne{}),
+		connectorrunner.WithDefaultCapabilitiesConnectorBuilder(connector.NewForCapabilities()),
 	)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err.Error())
@@ -49,7 +49,7 @@ func getConnector(ctx context.Context, c *cfg.Sentinelone) (types.ConnectorServe
 		baseURL = c.BaseUrl
 	}
 
-	sentineloneConnector, err := connector.New(ctx, baseURL, c.ApiToken)
+	sentineloneConnector, err := connector.New(ctx, baseURL, c.ApiToken, c.UseRbac)
 	if err != nil {
 		l.Error("error creating connector", zap.Error(err))
 		return nil, err
