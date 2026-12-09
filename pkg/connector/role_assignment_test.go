@@ -8,11 +8,8 @@ import (
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/annotations"
-	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/pagination"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
@@ -154,41 +151,6 @@ func TestSyncFlagOn(t *testing.T) {
 	}
 }
 
-func TestRoleAssignmentGrantIsUnimplemented(t *testing.T) {
-	ctx := context.Background()
-	srv := newFixtureServer(t)
-	c, err := New(ctx, srv.URL, "test-token", true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	server, err := connectorbuilder.NewConnector(ctx, c)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	binding, err := roleAssignmentResource(
-		fixtureRole("r1", "Admin", "1001"),
-		&v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: "1001"},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ents, _, _, err := roleAssignmentBuilder(nil).Entitlements(ctx, binding, &pagination.Token{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	principal := &v2.Resource{Id: &v2.ResourceId{ResourceType: resourceTypeUser.Id, Resource: "u1"}}
-
-	_, err = server.Grant(ctx, &v2.GrantManagerServiceGrantRequest{Entitlement: ents[0], Principal: principal})
-	if status.Code(err) != codes.Unimplemented {
-		t.Errorf("Grant error = %v, want Unimplemented", err)
-	}
-	_, err = server.Revoke(ctx, &v2.GrantManagerServiceRevokeRequest{Grant: &v2.Grant{Entitlement: ents[0], Principal: principal}})
-	if status.Code(err) != codes.Unimplemented {
-		t.Errorf("Revoke error = %v, want Unimplemented", err)
-	}
-}
-
 func TestRolesOnScopeMatchesExactScope(t *testing.T) {
 	roles := []sentinelone.Role{
 		fixtureRole("r1", "Admin", "1001"),
@@ -199,7 +161,7 @@ func TestRolesOnScopeMatchesExactScope(t *testing.T) {
 	if len(got) != 1 || got[0].RoleID != "r1" {
 		t.Errorf("rolesOnScope(1001) = %+v", got)
 	}
-	if hasRoleOnScope(roles, "2001", "r1") {
+	if hasScopeRole(roles, "2001", "r1") {
 		t.Error("account-level role must not match a site scope")
 	}
 }

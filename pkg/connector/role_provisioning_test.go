@@ -1,0 +1,531 @@
+package connector
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"testing"
+
+	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
+	"github.com/conductorone/baton-sdk/pkg/annotations"
+	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
+	"github.com/conductorone/baton-sdk/pkg/pagination"
+	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/conductorone/baton-sentinel-one/pkg/sentinelone"
+)
+
+const (
+	testUserID    = "500"
+	testAccountID = "1001"
+	testSiteID    = "2001"
+	testRoleID    = "10"
+	testOtherRole = "11"
+)
+
+// provisioningServer serves GET and PUT /users/{id} and records every request.
+type provisioningServer struct {
+	mu        sync.Mutex
+	getStatus int
+	user      map[string]any
+	gets      int
+	puts      []string
+	other     []string
+}
+
+func newProvisioningServer(t *testing.T, user map[string]any) (*provisioningServer, *httptest.Server) {
+	t.Helper()
+	ps := &provisioningServer{getStatus: http.StatusOK, user: user}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ps.mu.Lock()
+		defer ps.mu.Unlock()
+
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path != "/web/api/v2.1/users/"+testUserID {
+			ps.other = append(ps.other, r.Method+" "+r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+
+		switch r.Method {
+		case http.MethodGet:
+			ps.gets++
+			if ps.getStatus != http.StatusOK {
+				w.WriteHeader(ps.getStatus)
+				_, _ = w.Write([]byte(`{"errors":[{"code":4040010,"title":"Not Found"}]}`))
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": ps.user})
+		case http.MethodPut:
+			b, _ := io.ReadAll(r.Body)
+			ps.puts = append(ps.puts, string(b))
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": testUserID}})
+		default:
+			ps.other = append(ps.other, r.Method+" "+r.URL.Path)
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return ps, srv
+}
+
+func (ps *provisioningServer) requests() (int, []string, []string) {
+	ps.mu.Lock()
+	defer ps.mu.Unlock()
+	return ps.gets, append([]string(nil), ps.puts...), append([]string(nil), ps.other...)
+}
+
+func testUser(scope string, scopeRoles ...map[string]any) map[string]any {
+	if scopeRoles == nil {
+		scopeRoles = []map[string]any{}
+	}
+	return map[string]any{"id": testUserID, "email": "a@example.com", "scope": scope, "scopeRoles": scopeRoles}
+}
+
+func scopeRoleJSON(scopeID, roleID string) map[string]any {
+	return map[string]any{"id": scopeID, "roleId": roleID, "roleName": "Role " + roleID, "accountName": "Acc One"}
+}
+
+func newTestRoleAssignmentBuilder(t *testing.T, url string) *roleAssignmentResourceType {
+	t.Helper()
+	c, err := New(context.Background(), url, "test-token", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return roleAssignmentBuilder(c.client)
+}
+
+func syncedBinding(t *testing.T, roleID, scopeType, scopeID string) *v2.Resource {
+	t.Helper()
+	res, err := roleAssignmentResource(
+		sentinelone.Role{ID: scopeID, RoleID: roleID, RoleName: "Admin", AccountName: "Acc One"},
+		&v2.ResourceId{ResourceType: scopeType, Resource: scopeID},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+// jitBinding mirrors the resource ConductorOne builds for a never-synced pair: trait only, no parent.
+func jitBinding(t *testing.T, resourceID, roleType, roleID, scopeType, scopeID string) *v2.Resource {
+	t.Helper()
+	res, err := rs.NewScopeBindingResource(
+		roleID+" on "+scopeID,
+		resourceTypeRoleAssignment,
+		resourceID,
+		[]rs.ScopeBindingTraitOption{
+			rs.WithRoleScopeRoleId(&v2.ResourceId{ResourceType: roleType, Resource: roleID}),
+			rs.WithRoleScopeResourceId(&v2.ResourceId{ResourceType: scopeType, Resource: scopeID}),
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+func bindingEntitlement(t *testing.T, binding *v2.Resource) *v2.Entitlement {
+	t.Helper()
+	ents, _, _, err := roleAssignmentBuilder(nil).Entitlements(context.Background(), binding, &pagination.Token{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ents[0]
+}
+
+func userPrincipal(id string) *v2.Resource {
+	return &v2.Resource{Id: &v2.ResourceId{ResourceType: resourceTypeUser.Id, Resource: id}}
+}
+
+func TestResolveRoleAssignmentTarget(t *testing.T) {
+	want := roleGrantTarget{userID: testUserID, roleID: testRoleID, scopeType: scopeTypeAccount, scopeID: testAccountID}
+	validID := roleAssignmentID(testRoleID, testAccountID)
+
+	tests := []struct {
+		name        string
+		principal   *v2.Resource
+		entitlement func(t *testing.T) *v2.Entitlement
+		wantErr     bool
+	}{
+		{
+			name:      "synced binding",
+			principal: userPrincipal(testUserID),
+			entitlement: func(t *testing.T) *v2.Entitlement {
+				return bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID))
+			},
+		},
+		{
+			name:      "jit binding without parent",
+			principal: userPrincipal(testUserID),
+			entitlement: func(t *testing.T) *v2.Entitlement {
+				return bindingEntitlement(t, jitBinding(t, validID, resourceTypeRole.Id, testRoleID, scopeTypeAccount, testAccountID))
+			},
+		},
+		{
+			name:      "jit entitlement without slug",
+			principal: userPrincipal(testUserID),
+			entitlement: func(t *testing.T) *v2.Entitlement {
+				e := bindingEntitlement(t, jitBinding(t, validID, resourceTypeRole.Id, testRoleID, scopeTypeAccount, testAccountID))
+				e.Slug = ""
+				return e
+			},
+		},
+		{
+			name:      "service user principal",
+			principal: &v2.Resource{Id: &v2.ResourceId{ResourceType: resourceTypeServiceUser.Id, Resource: testUserID}},
+			entitlement: func(t *testing.T) *v2.Entitlement {
+				return bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID))
+			},
+			wantErr: true,
+		},
+		{
+			name:      "non-numeric user ID",
+			principal: userPrincipal("../500"),
+			entitlement: func(t *testing.T) *v2.Entitlement {
+				return bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID))
+			},
+			wantErr: true,
+		},
+		{
+			name:      "wrong slug",
+			principal: userPrincipal(testUserID),
+			entitlement: func(t *testing.T) *v2.Entitlement {
+				e := bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID))
+				e.Slug = "member"
+				return e
+			},
+			wantErr: true,
+		},
+		{
+			name:      "missing trait",
+			principal: userPrincipal(testUserID),
+			entitlement: func(t *testing.T) *v2.Entitlement {
+				e := bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID))
+				e.Resource.Annotations = nil
+				return e
+			},
+			wantErr: true,
+		},
+		{
+			name:      "role of wrong type",
+			principal: userPrincipal(testUserID),
+			entitlement: func(t *testing.T) *v2.Entitlement {
+				return bindingEntitlement(t, jitBinding(t, validID, resourceTypeUser.Id, testRoleID, scopeTypeAccount, testAccountID))
+			},
+			wantErr: true,
+		},
+		{
+			name:      "non-numeric role ID",
+			principal: userPrincipal(testUserID),
+			entitlement: func(t *testing.T) *v2.Entitlement {
+				return bindingEntitlement(t, jitBinding(t, "x-"+testAccountID, resourceTypeRole.Id, "x", scopeTypeAccount, testAccountID))
+			},
+			wantErr: true,
+		},
+		{
+			name:      "tenant scope",
+			principal: userPrincipal(testUserID),
+			entitlement: func(t *testing.T) *v2.Entitlement {
+				return bindingEntitlement(t, jitBinding(t, validID, resourceTypeRole.Id, testRoleID, scopeTypeTenant, testAccountID))
+			},
+			wantErr: true,
+		},
+		{
+			name:      "non-numeric scope ID",
+			principal: userPrincipal(testUserID),
+			entitlement: func(t *testing.T) *v2.Entitlement {
+				return bindingEntitlement(t, jitBinding(t, testRoleID+"-abc", resourceTypeRole.Id, testRoleID, scopeTypeAccount, "abc"))
+			},
+			wantErr: true,
+		},
+		{
+			name:      "resource ID mismatch",
+			principal: userPrincipal(testUserID),
+			entitlement: func(t *testing.T) *v2.Entitlement {
+				return bindingEntitlement(t, jitBinding(t, roleAssignmentID(testRoleID, testSiteID), resourceTypeRole.Id, testRoleID, scopeTypeAccount, testAccountID))
+			},
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := resolveRoleAssignmentTarget(tt.principal, tt.entitlement(t))
+			if tt.wantErr {
+				if status.Code(err) != codes.InvalidArgument {
+					t.Fatalf("error = %v, want InvalidArgument", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("resolve: %v", err)
+			}
+			if *got != want {
+				t.Errorf("target = %+v, want %+v", *got, want)
+			}
+		})
+	}
+}
+
+func TestResolveRoleAssignmentTargetSite(t *testing.T) {
+	got, err := resolveRoleAssignmentTarget(userPrincipal(testUserID), bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeSite, testSiteID)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.scopeType != scopeTypeSite || got.scopeID != testSiteID {
+		t.Errorf("target = %+v", *got)
+	}
+}
+
+func assertPuts(t *testing.T, puts []string, want ...string) {
+	t.Helper()
+	if len(puts) != len(want) {
+		t.Fatalf("got %d PUTs %v, want %d", len(puts), puts, len(want))
+	}
+	for i := range want {
+		var g, w any
+		if err := json.Unmarshal([]byte(puts[i]), &g); err != nil {
+			t.Fatalf("PUT body %q: %v", puts[i], err)
+		}
+		if err := json.Unmarshal([]byte(want[i]), &w); err != nil {
+			t.Fatal(err)
+		}
+		gb, _ := json.Marshal(g)
+		wb, _ := json.Marshal(w)
+		if string(gb) != string(wb) {
+			t.Errorf("PUT body = %s, want %s", gb, wb)
+		}
+	}
+}
+
+func TestRoleAssignmentGrant(t *testing.T) {
+	accountEnt := func(t *testing.T) *v2.Entitlement {
+		return bindingEntitlement(t, jitBinding(t, roleAssignmentID(testRoleID, testAccountID), resourceTypeRole.Id, testRoleID, scopeTypeAccount, testAccountID))
+	}
+
+	tests := []struct {
+		name          string
+		user          map[string]any
+		wantCode      codes.Code
+		wantAnnotated bool
+		wantPuts      []string
+	}{
+		{
+			name:     "adds role and keeps other entries in order",
+			user:     testUser(scopeTypeAccount, scopeRoleJSON("1003", "12"), scopeRoleJSON("1002", testRoleID)),
+			wantPuts: []string{`{"data":{"scopeRoles":[{"id":"1003","roleId":"12"},{"id":"1002","roleId":"10"},{"id":"1001","roleId":"10"}]}}`},
+		},
+		{
+			name:          "already held",
+			user:          testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, testRoleID)),
+			wantAnnotated: true,
+		},
+		{
+			name:     "replaces another role on the same scope",
+			user:     testUser(scopeTypeAccount, scopeRoleJSON("1002", "12"), scopeRoleJSON(testAccountID, testOtherRole)),
+			wantPuts: []string{`{"data":{"scopeRoles":[{"id":"1002","roleId":"12"},{"id":"1001","roleId":"10"}]}}`},
+		},
+		{
+			name:     "user scope differs from binding scope",
+			user:     testUser(scopeTypeSite, scopeRoleJSON(testSiteID, testOtherRole)),
+			wantCode: codes.FailedPrecondition,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ps, srv := newProvisioningServer(t, tt.user)
+			b := newTestRoleAssignmentBuilder(t, srv.URL)
+			ent := accountEnt(t)
+
+			grants, annos, err := b.Grant(context.Background(), userPrincipal(testUserID), ent)
+			gets, puts, other := ps.requests()
+			if len(other) != 0 {
+				t.Errorf("unexpected requests: %v", other)
+			}
+			if gets != 1 {
+				t.Errorf("got %d GETs, want 1", gets)
+			}
+			assertPuts(t, puts, tt.wantPuts...)
+
+			if tt.wantCode != codes.OK {
+				if status.Code(err) != tt.wantCode {
+					t.Fatalf("error = %v, want %s", err, tt.wantCode)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("grant: %v", err)
+			}
+			if hasAnnotation(annos, &v2.GrantAlreadyExists{}) != tt.wantAnnotated {
+				t.Errorf("GrantAlreadyExists = %v, want %v", !tt.wantAnnotated, tt.wantAnnotated)
+			}
+			if len(grants) != 1 {
+				t.Fatalf("got %d grants, want 1", len(grants))
+			}
+			g := grants[0]
+			if g.Entitlement.Id != ent.Id || g.Principal.Id.Resource != testUserID || g.Entitlement.Resource.Id.Resource != "10-1001" {
+				t.Errorf("unexpected grant %s", g.Id)
+			}
+		})
+	}
+}
+
+func TestRoleAssignmentGrantRejectsWithoutHTTP(t *testing.T) {
+	ps, srv := newProvisioningServer(t, testUser(scopeTypeAccount))
+	b := newTestRoleAssignmentBuilder(t, srv.URL)
+	ent := bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID))
+
+	serviceUser := &v2.Resource{Id: &v2.ResourceId{ResourceType: resourceTypeServiceUser.Id, Resource: testUserID}}
+	if _, _, err := b.Grant(context.Background(), serviceUser, ent); status.Code(err) != codes.InvalidArgument {
+		t.Errorf("service user grant error = %v, want InvalidArgument", err)
+	}
+	bad := bindingEntitlement(t, jitBinding(t, "10-9", resourceTypeRole.Id, testRoleID, scopeTypeAccount, testAccountID))
+	if _, _, err := b.Grant(context.Background(), userPrincipal(testUserID), bad); status.Code(err) != codes.InvalidArgument {
+		t.Errorf("mismatched binding grant error = %v, want InvalidArgument", err)
+	}
+	if _, err := b.Revoke(context.Background(), &v2.Grant{Entitlement: ent, Principal: serviceUser}); status.Code(err) != codes.InvalidArgument {
+		t.Errorf("service user revoke error = %v, want InvalidArgument", err)
+	}
+
+	if gets, puts, other := ps.requests(); gets+len(puts)+len(other) != 0 {
+		t.Errorf("expected no HTTP calls, got gets=%d puts=%v other=%v", gets, puts, other)
+	}
+}
+
+func TestRoleAssignmentRevoke(t *testing.T) {
+	tests := []struct {
+		name          string
+		user          map[string]any
+		getStatus     int
+		wantCode      codes.Code
+		wantAnnotated bool
+		wantPuts      []string
+	}{
+		{
+			name:     "removes only the binding's entry",
+			user:     testUser(scopeTypeAccount, scopeRoleJSON("1002", testRoleID), scopeRoleJSON(testAccountID, testRoleID), scopeRoleJSON("1003", "12")),
+			wantPuts: []string{`{"data":{"scopeRoles":[{"id":"1002","roleId":"10"},{"id":"1003","roleId":"12"}]}}`},
+		},
+		{
+			name:          "not held",
+			user:          testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, testOtherRole)),
+			wantAnnotated: true,
+		},
+		{
+			name:     "last role",
+			user:     testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, testRoleID)),
+			wantCode: codes.FailedPrecondition,
+		},
+		{
+			name:      "user not found is an error",
+			user:      testUser(scopeTypeAccount),
+			getStatus: http.StatusNotFound,
+			wantCode:  codes.NotFound,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ps, srv := newProvisioningServer(t, tt.user)
+			if tt.getStatus != 0 {
+				ps.getStatus = tt.getStatus
+			}
+			b := newTestRoleAssignmentBuilder(t, srv.URL)
+			ent := bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID))
+
+			annos, err := b.Revoke(context.Background(), &v2.Grant{Entitlement: ent, Principal: userPrincipal(testUserID)})
+			_, puts, other := ps.requests()
+			if len(other) != 0 {
+				t.Errorf("unexpected requests: %v", other)
+			}
+			assertPuts(t, puts, tt.wantPuts...)
+
+			if tt.wantCode != codes.OK {
+				if status.Code(err) != tt.wantCode {
+					t.Fatalf("error = %v, want %s", err, tt.wantCode)
+				}
+				if hasAnnotation(annos, &v2.GrantAlreadyRevoked{}) {
+					t.Error("an error must not be reported as GrantAlreadyRevoked")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("revoke: %v", err)
+			}
+			if hasAnnotation(annos, &v2.GrantAlreadyRevoked{}) != tt.wantAnnotated {
+				t.Errorf("GrantAlreadyRevoked = %v, want %v", !tt.wantAnnotated, tt.wantAnnotated)
+			}
+		})
+	}
+}
+
+func TestRoleAssignmentRevokeTwice(t *testing.T) {
+	ps, srv := newProvisioningServer(t, testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, testRoleID), scopeRoleJSON("1002", testRoleID)))
+	b := newTestRoleAssignmentBuilder(t, srv.URL)
+	g := &v2.Grant{Entitlement: bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID)), Principal: userPrincipal(testUserID)}
+
+	if _, err := b.Revoke(context.Background(), g); err != nil {
+		t.Fatalf("first revoke: %v", err)
+	}
+	// The second GET must not be served from the uhttp cache.
+	ps.mu.Lock()
+	ps.user = testUser(scopeTypeAccount, scopeRoleJSON("1002", testRoleID))
+	ps.mu.Unlock()
+
+	annos, err := b.Revoke(context.Background(), g)
+	if err != nil {
+		t.Fatalf("second revoke: %v", err)
+	}
+	if !hasAnnotation(annos, &v2.GrantAlreadyRevoked{}) {
+		t.Error("second revoke must return GrantAlreadyRevoked")
+	}
+	gets, puts, _ := ps.requests()
+	if gets != 2 || len(puts) != 1 {
+		t.Errorf("gets=%d puts=%d, want 2 and 1", gets, len(puts))
+	}
+}
+
+func TestRoleAssignmentProvisioningWiring(t *testing.T) {
+	ctx := context.Background()
+	ent := bindingEntitlement(t, jitBinding(t, roleAssignmentID(testRoleID, testAccountID), resourceTypeRole.Id, testRoleID, scopeTypeAccount, testAccountID))
+
+	for _, useRBAC := range []bool{true, false} {
+		ps, srv := newProvisioningServer(t, testUser(scopeTypeAccount, scopeRoleJSON("1002", testRoleID)))
+		c, err := New(ctx, srv.URL, "test-token", useRBAC)
+		if err != nil {
+			t.Fatal(err)
+		}
+		server, err := connectorbuilder.NewConnector(ctx, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_, err = server.Grant(ctx, &v2.GrantManagerServiceGrantRequest{Entitlement: ent, Principal: userPrincipal(testUserID)})
+		_, puts, _ := ps.requests()
+		if useRBAC {
+			if err != nil {
+				t.Fatalf("grant with use-rbac on: %v", err)
+			}
+			assertPuts(t, puts, `{"data":{"scopeRoles":[{"id":"1002","roleId":"10"},{"id":"1001","roleId":"10"}]}}`)
+			continue
+		}
+		if err == nil {
+			t.Errorf("grant with use-rbac off: error = %v, want failure", err)
+		}
+		if len(puts) != 0 {
+			t.Errorf("use-rbac off must not write, got %v", puts)
+		}
+	}
+}
+
+func hasAnnotation(annos annotations.Annotations, msg proto.Message) bool {
+	return annos.Contains(msg)
+}
