@@ -13,7 +13,9 @@ sidebarTitle: SentinelOne
 | Accounts     | <Icon icon="square-check" iconType="solid"  color="#c937ae"/>   |           |       
 | Roles     | <Icon icon="square-check" iconType="solid"  color="#c937ae"/>    |  |
 | Sites     | <Icon icon="square-check" iconType="solid"  color="#c937ae"/>    |   |
-| Role assignments     | <Icon icon="square-check" iconType="solid"  color="#c937ae"/>    |   |
+| Role assignments     | <Icon icon="square-check" iconType="solid"  color="#c937ae"/>    | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> |
+
+Role assignments can be provisioned for console users only, and only when the **Use RBAC role assignments** setting is on. Service users can't be provisioned.
 
 ## Understanding role assignments in SentinelOne
 
@@ -29,7 +31,16 @@ When the setting is on, keep in mind:
 - The *account scope*, *site scope* and *tenant scope* role entitlements are no longer synced. Access reviews and history based on them end, and role assignments take their place.
 - Only role assignments that at least one user or service user holds are synced.
 - Roles held at the tenant level are not shown, because they don't belong to an account or site.
-- Requesting or removing a role assignment through C1 is not available yet. Role assignments are read-only for now.
+
+### Requesting and removing role assignments
+
+With the setting on, C1 can grant and revoke role assignments for console users, including roles on an account or site that nobody holds yet. These rules apply:
+
+- A user holds one role per account or site. Requesting a different role on the same account or site replaces the user's current role there.
+- A request can't change whether a user works at the account level or the site level. For example, a user whose roles are on accounts can't be given a role on a site.
+- A user's last role can't be removed. To remove all of a user's access, delete the user in SentinelOne.
+- The API token must belong to an Admin at the highest account or site the connector manages. SentinelOne rejects changes outside the token's scope.
+- Avoid requesting several roles for the same user at the same time. Each change rewrites the user's role list, so simultaneous changes can overwrite each other.
 
 To turn on role assignments for an existing connector, edit the connector's settings, select **Use RBAC role assignments**, and save. The change applies on the next sync.
 

@@ -59,7 +59,15 @@ With `--use-rbac` (`BATON_USE_RBAC=true`), the connector instead syncs `role_ass
 - The legacy role entitlements and grants are no longer synced.
 - Only role assignments held by at least one user or service user are synced.
 - Tenant-scoped role assignments are not synced, because they have no account or site.
-- The mode is sync-only: granting or revoking role assignments is not supported yet.
+- The `assigned` entitlement can be granted and revoked for console users (`user` principals). Service users are not provisionable.
+
+Provisioning reads the user with `GET /users/{id}` and writes the full `scopeRoles` list back with `PUT /users/{id}`:
+
+- One role per account or site: granting a role replaces the user's existing role on that scope.
+- A grant cannot change the user's level; a site-level role on an account-level user (or the reverse) fails.
+- Revoking a user's last role fails; delete the user instead.
+- The API token must be an Admin at the highest scope it manages.
+- Concurrent grants for the same user can overwrite each other, because the update is a read-modify-write.
 
 The flag defaults to `false` on the command line and for existing connectors. ConductorOne pre-fills it as enabled for new connectors.
 
