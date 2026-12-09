@@ -19,6 +19,7 @@ var _ connectorbuilder.ResourceSyncer = (*roleResourceType)(nil)
 type roleResourceType struct {
 	resourceType *v2.ResourceType
 	client       *sentinelone.Client
+	useRBAC      bool
 }
 
 const (
@@ -38,18 +39,23 @@ func (r *roleResourceType) ResourceType(_ context.Context) *v2.ResourceType {
 }
 
 // Create a new connector resource for an SentinelOne Role.
-func roleResource(ctx context.Context, role *sentinelone.Role) (*v2.Resource, error) {
+func roleResource(ctx context.Context, role *sentinelone.Role, useRBAC bool) (*v2.Resource, error) {
 	var name string
 	var id string
 
-	// In scopeRoles entries "id" is the account/site, so roleId must win whenever it is set.
-	if role.RoleID != "" {
+	// In scopeRoles entries "id" is the account/site, so in RBAC mode roleId wins whenever it is set.
+	// Legacy mode keeps the original rule so existing role IDs do not change.
+	switch {
+	case useRBAC && role.RoleID != "":
 		id = role.RoleID
 		name = role.RoleName
 		if name == "" {
 			name = role.RoleID
 		}
-	} else {
+	case role.RoleName != "" && role.RoleID != "":
+		id = role.RoleID
+		name = role.RoleName
+	default:
 		id = role.ID
 		name = role.Name
 	}
@@ -158,7 +164,7 @@ func (r *roleResourceType) List(ctx context.Context, parentId *v2.ResourceId, pT
 	var rv []*v2.Resource
 	for _, role := range allRoles {
 		roleCopy := role
-		rr, err := roleResource(ctx, &roleCopy)
+		rr, err := roleResource(ctx, &roleCopy, r.useRBAC)
 		if err != nil {
 			return nil, "", nil, err
 		}
@@ -277,5 +283,6 @@ func roleBuilder(client *sentinelone.Client, useRBAC bool) *roleResourceType {
 	return &roleResourceType{
 		resourceType: roleResourceTypeFor(useRBAC),
 		client:       client,
+		useRBAC:      useRBAC,
 	}
 }

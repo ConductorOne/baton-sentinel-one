@@ -19,7 +19,7 @@ import (
 )
 
 // Fixture tenant: two accounts, one site per account, one predefined role (r1) and
-// one custom role (r2) that only appears in principals' scopeRoles.
+// custom roles (r2, r3) that only appear in principals' scopeRoles; r3 has no roleName.
 const fixturePageSize = 1
 
 type fixtureScopeRole struct {
@@ -62,6 +62,10 @@ var (
 		{ID: "u3", Email: "u3@example.com", FullName: "User Three", Scope: "account", ScopeRoles: []fixtureScopeRole{
 			{ID: "1001", RoleID: "r2", RoleName: "Custom", AccountName: "Acc One"},
 			{ID: "2002", RoleID: "r1", RoleName: "Admin", AccountName: "Acc Two", SiteName: "Site Two"},
+		}},
+		// Scope role without roleName: legacy mode must keep the scope ID as the role ID.
+		{ID: "u4", Email: "u4@example.com", FullName: "User Four", Scope: "account", ScopeRoles: []fixtureScopeRole{
+			{ID: "1002", RoleID: "r3", AccountName: "Acc Two"},
 		}},
 	}
 	fixtureServiceUsers = []fixturePrincipal{

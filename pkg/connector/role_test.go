@@ -14,6 +14,7 @@ func TestRoleResourceID(t *testing.T) {
 	tests := []struct {
 		name     string
 		role     sentinelone.Role
+		useRBAC  bool
 		wantID   string
 		wantName string
 	}{
@@ -26,20 +27,34 @@ func TestRoleResourceID(t *testing.T) {
 		{
 			name:     "scope role",
 			role:     fixtureRole("r2", "Custom", "1001"),
+			useRBAC:  true,
 			wantID:   "r2",
 			wantName: "Custom",
 		},
 		{
 			name:     "scope role without name",
 			role:     fixtureRole("r2", "", "1001"),
+			useRBAC:  true,
 			wantID:   "r2",
 			wantName: "r2",
+		},
+		{
+			name:     "legacy scope role",
+			role:     fixtureRole("r2", "Custom", "1001"),
+			wantID:   "r2",
+			wantName: "Custom",
+		},
+		{
+			name:     "legacy scope role without name keeps scope ID",
+			role:     fixtureRole("r2", "", "1001"),
+			wantID:   "1001",
+			wantName: "",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r, err := roleResource(context.Background(), &tt.role)
+			r, err := roleResource(context.Background(), &tt.role, tt.useRBAC)
 			if err != nil {
 				t.Fatalf("roleResource: %v", err)
 			}
@@ -55,7 +70,7 @@ func TestRoleResourceID(t *testing.T) {
 
 func TestRoleResourceMatchesBindingRoleID(t *testing.T) {
 	entry := fixtureRole("r2", "", "1001")
-	role, err := roleResource(context.Background(), &entry)
+	role, err := roleResource(context.Background(), &entry, true)
 	if err != nil {
 		t.Fatalf("roleResource: %v", err)
 	}

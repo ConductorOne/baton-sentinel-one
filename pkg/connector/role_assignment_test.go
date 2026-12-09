@@ -76,6 +76,7 @@ func TestSyncFlagOn(t *testing.T) {
 		"r1-1002": {"account:1002", "Admin on account Acc Two"},
 		"r2-2001": {"site:2001", "Custom on site Site One"},
 		"r1-2002": {"site:2002", "Admin on site Site Two"},
+		"r3-1002": {"account:1002", "r3 on account Acc Two"},
 	}
 	gotBindings := 0
 	for _, r := range resources {
@@ -146,6 +147,7 @@ func TestSyncFlagOn(t *testing.T) {
 		"role_assignment:r1-2002:assigned -> user:u3",
 		"role_assignment:r2-1001:assigned -> user:u3",
 		"role_assignment:r2-2001:assigned -> user:u2",
+		"role_assignment:r3-1002:assigned -> user:u4",
 	}
 	if strings.Join(gotGrants, "\n") != strings.Join(wantGrants, "\n") {
 		t.Errorf("binding grants:\n%s\nwant:\n%s", strings.Join(gotGrants, "\n"), strings.Join(wantGrants, "\n"))
