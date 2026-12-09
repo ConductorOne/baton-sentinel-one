@@ -17,8 +17,8 @@ type putRecord struct {
 	scopeRoles []sentinelone.ScopeRoleAssignment
 }
 
-// fakeS1 is an in-memory SentinelOne API covering the endpoints the connector calls.
-type fakeS1 struct {
+// testServer is an in-memory SentinelOne API covering the endpoints the connector calls.
+type testServer struct {
 	mu           sync.Mutex
 	users        map[string]*sentinelone.User
 	serviceUsers []sentinelone.ServiceUser
@@ -33,9 +33,9 @@ type fakeS1 struct {
 	nextID       string
 }
 
-func newFakeS1(t *testing.T) (*fakeS1, *sentinelone.Client) {
+func newTestServer(t *testing.T) (*testServer, *sentinelone.Client) {
 	t.Helper()
-	f := &fakeS1{users: map[string]*sentinelone.User{}, userAccounts: map[string][]string{}, nextID: "900"}
+	f := &testServer{users: map[string]*sentinelone.User{}, userAccounts: map[string][]string{}, nextID: "900"}
 	srv := httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(srv.Close)
 	return f, sentinelone.NewClient(srv.Client(), srv.URL+"/", "test-token")
@@ -53,7 +53,7 @@ func writeAPIError(w http.ResponseWriter, httpStatus, code int, detail string) {
 	})
 }
 
-func (f *fakeS1) serve(w http.ResponseWriter, r *http.Request) {
+func (f *testServer) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -163,7 +163,7 @@ func (f *fakeS1) serve(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (f *fakeS1) sortedUsers() []*sentinelone.User {
+func (f *testServer) sortedUsers() []*sentinelone.User {
 	ids := make([]string, 0, len(f.users))
 	for id := range f.users {
 		ids = append(ids, id)

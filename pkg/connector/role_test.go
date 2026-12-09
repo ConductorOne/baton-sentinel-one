@@ -40,7 +40,7 @@ func scopedEntitlement(role *v2.Resource, slug string) *v2.Entitlement {
 
 func TestRoleGrant(t *testing.T) {
 	ctx := context.Background()
-	f, client := newFakeS1(t)
+	f, client := newTestServer(t)
 	f.users["1"] = &sentinelone.User{ID: "1", Scope: scopeTypeAccount, ScopeRoles: []sentinelone.Role{
 		{ID: "100", RoleID: "7", RoleName: "Viewer", AccountName: "Acme"},
 		{ID: "200", RoleID: "8", RoleName: "SOC", AccountName: "Beta"},
@@ -88,7 +88,7 @@ func TestRoleGrant(t *testing.T) {
 
 func TestRoleGrantRejections(t *testing.T) {
 	ctx := context.Background()
-	f, client := newFakeS1(t)
+	f, client := newTestServer(t)
 	f.users["1"] = &sentinelone.User{ID: "1", Scope: scopeTypeAccount, ScopeRoles: []sentinelone.Role{{ID: "100", RoleID: "7"}}}
 	rb := roleBuilder(client)
 	role := testRoleResource(t, "9", "Admin")
@@ -124,7 +124,7 @@ func TestRoleGrantRejections(t *testing.T) {
 
 func TestRoleRevoke(t *testing.T) {
 	ctx := context.Background()
-	f, client := newFakeS1(t)
+	f, client := newTestServer(t)
 	f.users["1"] = &sentinelone.User{ID: "1", Scope: scopeTypeSite, ScopeRoles: []sentinelone.Role{
 		{ID: "500", RoleID: "9", SiteName: "S1"},
 		{ID: "600", RoleID: "8", SiteName: "S2"},
@@ -172,7 +172,7 @@ func TestRoleRevoke(t *testing.T) {
 
 func TestRoleEntitlements(t *testing.T) {
 	ctx := context.Background()
-	f, client := newFakeS1(t)
+	f, client := newTestServer(t)
 	f.accounts = []sentinelone.Account{{ID: "100", Name: "Acme"}}
 	f.sites = []sentinelone.Site{{ID: "500", Name: "HQ", AccountID: "100"}}
 	rb := roleBuilder(client)
@@ -209,7 +209,7 @@ func TestRoleEntitlements(t *testing.T) {
 
 func TestRoleGrantsSync(t *testing.T) {
 	ctx := context.Background()
-	f, client := newFakeS1(t)
+	f, client := newTestServer(t)
 	f.users["1"] = &sentinelone.User{ID: "1", Scope: scopeTypeAccount, ScopeRoles: []sentinelone.Role{
 		{ID: "100", RoleID: "9", AccountName: "Acme"},
 		{ID: "200", RoleID: "8", AccountName: "Beta"},
@@ -253,7 +253,7 @@ func TestRoleGrantsSync(t *testing.T) {
 
 func TestRoleListDeduplicates(t *testing.T) {
 	ctx := context.Background()
-	f, client := newFakeS1(t)
+	f, client := newTestServer(t)
 	f.roles = []sentinelone.Role{{ID: "9", Name: "Admin"}, {ID: "9", Name: "Admin"}}
 	f.users["1"] = &sentinelone.User{ID: "1", ScopeRoles: []sentinelone.Role{
 		{ID: "100", RoleID: "77", RoleName: "Custom"},
