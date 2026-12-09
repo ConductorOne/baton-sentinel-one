@@ -66,9 +66,40 @@ func (s *SentinelOne) ResourceSyncers(ctx context.Context) []connectorbuilder.Re
 
 func (s *SentinelOne) Metadata(ctx context.Context) (*v2.ConnectorMetadata, error) {
 	return &v2.ConnectorMetadata{
-		DisplayName: "SentinelOne",
-		Description: "Connector syncing SentinelOne accounts, users, service users, roles and sites to Baton.",
+		DisplayName:           "SentinelOne",
+		Description:           "Connector syncing SentinelOne accounts, users, service users, roles and sites to Baton.",
+		AccountCreationSchema: accountCreationSchema(),
 	}, nil
+}
+
+func accountCreationStringField(displayName, description, placeholder string, order int32) *v2.ConnectorAccountCreationSchema_Field {
+	return &v2.ConnectorAccountCreationSchema_Field{
+		DisplayName: displayName,
+		Required:    true,
+		Description: description,
+		Placeholder: placeholder,
+		Order:       order,
+		Field: &v2.ConnectorAccountCreationSchema_Field_StringField{
+			StringField: &v2.ConnectorAccountCreationSchema_StringField{},
+		},
+	}
+}
+
+func accountCreationSchema() *v2.ConnectorAccountCreationSchema {
+	return &v2.ConnectorAccountCreationSchema{
+		FieldMap: map[string]*v2.ConnectorAccountCreationSchema_Field{
+			accountFieldEmail: accountCreationStringField(
+				"Email", "The email address of the user. SentinelOne sends the invitation to this address.", "user@example.com", 1),
+			accountFieldFullName: accountCreationStringField(
+				"Full name", "The full name of the user.", "Jane Doe", 2),
+			accountFieldScopeType: accountCreationStringField(
+				"Scope type", "Where the user's first role applies: \"account\" or \"site\".", "account", 3),
+			accountFieldScopeID: accountCreationStringField(
+				"Account or site ID", "The ID of the SentinelOne account or site the user gets access to.", "225494730938493804", 4),
+			accountFieldRoleID: accountCreationStringField(
+				"Role ID", "The ID of the role the user holds on that account or site.", "225494730938493805", 5),
+		},
+	}
 }
 
 // Validates that the user has access to all relevant resources.

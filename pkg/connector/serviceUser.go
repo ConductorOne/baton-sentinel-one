@@ -52,19 +52,20 @@ func serviceUserResource(serviceUser *sentinelone.ServiceUser, parentResourceID 
 	return ret, nil
 }
 
+// List follows the same parent rules as user List: account-scoped service users under their accounts,
+// all others once at the top level.
 func (s *serviceUserResourceType) List(ctx context.Context, parentId *v2.ResourceId, pToken *pagination.Token) ([]*v2.Resource, string, annotations.Annotations, error) {
-	if parentId == nil {
-		return nil, "", nil, nil
-	}
-
 	bag, page, err := parsePageToken(pToken.Token, &v2.ResourceId{ResourceType: resourceTypeServiceUser.Id})
 	if err != nil {
 		return nil, "", nil, err
 	}
 
-	users, nextCursor, err := s.client.GetServiceUsers(ctx, sentinelone.ParamsMap{
-		cursor: page,
-	})
+	params := sentinelone.ParamsMap{cursor: page}
+	if parentId != nil {
+		params[accountsFilter] = parentId.Resource
+	}
+
+	users, nextCursor, err := s.client.GetServiceUsers(ctx, params)
 	if err != nil {
 		return nil, "", nil, err
 	}
@@ -76,6 +77,9 @@ func (s *serviceUserResourceType) List(ctx context.Context, parentId *v2.Resourc
 
 	var rv []*v2.Resource
 	for _, serviceUser := range users {
+		if !belongsToListParent(serviceUser.Scope, parentId) {
+			continue
+		}
 		serviceUserCopy := serviceUser
 		sur, err := serviceUserResource(&serviceUserCopy, parentId)
 		if err != nil {
