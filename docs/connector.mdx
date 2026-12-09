@@ -13,6 +13,25 @@ sidebarTitle: SentinelOne
 | Accounts     | <Icon icon="square-check" iconType="solid"  color="#c937ae"/>   |           |       
 | Roles     | <Icon icon="square-check" iconType="solid"  color="#c937ae"/>    |  |
 | Sites     | <Icon icon="square-check" iconType="solid"  color="#c937ae"/>    |   |
+| Role assignments     | <Icon icon="square-check" iconType="solid"  color="#c937ae"/>    |   |
+
+## Understanding role assignments in SentinelOne
+
+In SentinelOne, a user holds a role on a specific account or site. For example, a user can be an Admin on one account and a Viewer on a single site.
+
+The connector can show this access in two ways, controlled by the **Use RBAC role assignments** setting:
+
+- **Setting off (default for existing and self-hosted connectors):** each role has the entitlements *account scope*, *site scope* and *tenant scope*. They show which level a user holds the role at, but not which account or site.
+- **Setting on (pre-selected for new cloud-hosted connectors):** the connector syncs a **role assignment** for each role held on a specific account or site, such as "Admin on account Acme". Each role assignment has one **assigned** entitlement that lists who holds that role there. C1 uses role assignments to let you review access by role and by account or site, and the app's access model becomes **hybrid**.
+
+When the setting is on, keep in mind:
+
+- The *account scope*, *site scope* and *tenant scope* role entitlements are no longer synced. Access reviews and history based on them end, and role assignments take their place.
+- Only role assignments that at least one user or service user holds are synced.
+- Roles held at the tenant level are not shown, because they don't belong to an account or site.
+- Requesting or removing a role assignment through C1 is not available yet. Role assignments are read-only for now.
+
+To turn on role assignments for an existing connector, edit the connector's settings, select **Use RBAC role assignments**, and save. The change applies on the next sync.
 
 ## Gather SentinelOne credentials 
 
@@ -85,6 +104,9 @@ In the **SentinelOne base URL** field, enter the base URL of your SentinelOne in
 </Step>
 <Step>
 Paste the API token into the **API token** field.
+</Step>
+<Step>
+**Optional.** Select **Use RBAC role assignments** to sync roles held on each account and site as role assignments. This option is pre-selected for new connectors. See [Understanding role assignments in SentinelOne](#understanding-role-assignments-in-sentinelone).
 </Step>
 <Step>
 Click **Save**.
@@ -161,6 +183,9 @@ stringData:
   # SentinelOne credentials
   BATON_API_TOKEN: <SentinelOne API token>
   BATON_MANAGEMENT_CONSOLE_URL: <Base URL of your SentinelOne instance in the form https://acmeco.sentinelone.net>
+
+  # Optional: sync roles held on each account and site as role assignments
+  BATON_USE_RBAC: "true"
 ```
 
 Run `--help` to see all available configuration flags and environment variables.
