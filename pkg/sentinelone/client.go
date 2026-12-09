@@ -39,6 +39,15 @@ func (e *ErrorResponse) apiErrors() []Error {
 	return e.Errors
 }
 
+// Message implements uhttp.ErrorResponse so non-2xx bodies surface the API error detail.
+func (e *ErrorResponse) Message() string {
+	if len(e.Errors) == 0 {
+		return ""
+	}
+	first := e.Errors[0]
+	return fmt.Sprintf("code=%d title=%s detail=%s", first.Code, first.Title, first.Detail)
+}
+
 type apiErrorChecker interface {
 	apiErrors() []Error
 }
@@ -77,22 +86,25 @@ func grpcCodeFromSentinelOneError(code int) codes.Code {
 	//   - XSOAR community (4010010 example): https://live.paloaltonetworks.com/t5/cortex-xsoar-discussions/problems-with-sentinelone-v2-integration-401/td-p/515694
 	//   - vradchenko PowerShell module (4000040 example): https://github.com/vradchenko/PowerShell-SentinelOne/blob/main/SentinelOne.ps1#L852
 	// Known codes: 4010010 = Authentication Failed, 4030010 = Insufficient permissions.
-	switch code / 10000 {
+	httpStatus := code / 10000
+	switch httpStatus {
+	case 400:
+		return codes.InvalidArgument
 	case 401:
 		return codes.Unauthenticated
 	case 403:
 		return codes.PermissionDenied
 	case 404:
 		return codes.NotFound
+	case 409:
+		return codes.AlreadyExists
 	case 429:
-		return codes.DeadlineExceeded
-	case 500:
-		return codes.Internal
-	case 503:
 		return codes.Unavailable
-	default:
-		return codes.Unknown
 	}
+	if httpStatus >= 500 && httpStatus <= 599 {
+		return codes.Unavailable
+	}
+	return codes.Unknown
 }
 
 type Response[T any] struct {
@@ -130,7 +142,7 @@ func (c *Client) GetUsers(ctx context.Context, params ParamsMap) ([]User, string
 	}
 
 	var res Response[User]
-	if err := c.doRequest(ctx, rawURL, &res, queryParams); err != nil {
+	if err := c.doRequest(ctx, http.MethodGet, rawURL, nil, &res, queryParams); err != nil {
 		return nil, "", err
 	}
 
@@ -154,7 +166,7 @@ func (c *Client) GetServiceUsers(ctx context.Context, params ParamsMap) ([]Servi
 	}
 
 	var res Response[ServiceUser]
-	if err := c.doRequest(ctx, rawURL, &res, queryParams); err != nil {
+	if err := c.doRequest(ctx, http.MethodGet, rawURL, nil, &res, queryParams); err != nil {
 		return nil, "", err
 	}
 
@@ -178,7 +190,7 @@ func (c *Client) GetAccounts(ctx context.Context, params ParamsMap) ([]Account, 
 	}
 
 	var res Response[Account]
-	if err := c.doRequest(ctx, rawURL, &res, queryParams); err != nil {
+	if err := c.doRequest(ctx, http.MethodGet, rawURL, nil, &res, queryParams); err != nil {
 		return nil, "", err
 	}
 
@@ -207,7 +219,7 @@ func (c *Client) GetSites(ctx context.Context, params ParamsMap) ([]Site, string
 	if err != nil {
 		return nil, "", fmt.Errorf("baton-sentinel-one: get sites: failed to build URL: %w", err)
 	}
-	if err := c.doRequest(ctx, rawURL, &res, queryParams); err != nil {
+	if err := c.doRequest(ctx, http.MethodGet, rawURL, nil, &res, queryParams); err != nil {
 		return nil, "", err
 	}
 
@@ -231,7 +243,7 @@ func (c *Client) GetPredefinedRoles(ctx context.Context, params ParamsMap) ([]Ro
 	}
 
 	var res Response[Role]
-	if err := c.doRequest(ctx, rawURL, &res, queryParams); err != nil {
+	if err := c.doRequest(ctx, http.MethodGet, rawURL, nil, &res, queryParams); err != nil {
 		return nil, "", err
 	}
 
@@ -255,14 +267,22 @@ func createParams(params ParamsMap) url.Values {
 	return urlParams
 }
 
-// doRequest performs a GET request and decodes the JSON body into res.
+// doRequest performs a request and decodes the JSON body into res.
 //
 // Error handling has two paths depending on what the API returns:
-//   - Non-200 HTTP status (e.g. 401, 403): uhttp intercepts it and returns a gRPC error
+//   - Non-2xx HTTP status (e.g. 401, 403): uhttp intercepts it and returns a gRPC error
 //     derived from the HTTP status code.
 //   - HTTP 200 with errors in the JSON body: uhttp returns no error, so handleJSONErrors
 //     checks the decoded response for API-level errors and maps them to gRPC codes.
-func (c *Client) doRequest(ctx context.Context, rawURL string, res interface{}, queryParams url.Values) error {
+func (c *Client) doRequest(
+	ctx context.Context,
+	method string,
+	rawURL string,
+	body interface{},
+	res interface{},
+	queryParams url.Values,
+	extraOpts ...uhttp.RequestOption,
+) error {
 	parsedURL, err := url.Parse(rawURL)
 	if err != nil {
 		return fmt.Errorf("baton-sentinel-one: failed to parse URL: %w", err)
@@ -271,22 +291,33 @@ func (c *Client) doRequest(ctx context.Context, rawURL string, res interface{}, 
 		parsedURL.RawQuery = queryParams.Encode()
 	}
 
-	req, err := c.httpClient.NewRequest(
-		ctx,
-		http.MethodGet,
-		parsedURL,
+	reqOpts := []uhttp.RequestOption{
 		uhttp.WithAcceptJSONHeader(),
 		uhttp.WithHeader("Authorization", fmt.Sprintf("ApiToken %s", c.token)),
-	)
+	}
+	if body != nil {
+		reqOpts = append(reqOpts, uhttp.WithJSONBody(body))
+	}
+	reqOpts = append(reqOpts, extraOpts...)
+
+	req, err := c.httpClient.NewRequest(ctx, method, parsedURL, reqOpts...)
 	if err != nil {
 		return fmt.Errorf("baton-sentinel-one: failed to build request: %w", err)
 	}
 
-	rawResp, err := c.httpClient.Do(req, uhttp.WithJSONResponse(res))
-	if err != nil {
-		return fmt.Errorf("baton-sentinel-one: request failed: %w", err)
+	var errRes ErrorResponse
+	doOpts := []uhttp.DoOption{uhttp.WithErrorResponse(&errRes)}
+	if res != nil {
+		doOpts = append(doOpts, uhttp.WithJSONResponse(res))
 	}
-	defer rawResp.Body.Close()
+
+	rawResp, err := c.httpClient.Do(req, doOpts...)
+	if rawResp != nil {
+		defer rawResp.Body.Close()
+	}
+	if err != nil {
+		return fmt.Errorf("baton-sentinel-one: %s %s failed: %w", method, parsedURL.Path, err)
+	}
 
 	if err := handleJSONErrors(res); err != nil {
 		return err
