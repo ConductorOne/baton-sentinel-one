@@ -120,8 +120,11 @@ func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGran
 
 	// UNVERIFIED (Phase 0 Q4): one role per scope is assumed, so upsertScopeRole replaces any other role on it.
 	for _, e := range rolesOnScope(user.ScopeRoles, t.scopeID) {
-		ctxzap.Extract(ctx).Debug("baton-sentinel-one: granting role replaces the existing role on the scope",
+		// Warn: this implicitly revokes another binding, which ConductorOne only sees on the next sync.
+		// It fires once per grant, so it needs no sampling.
+		ctxzap.Extract(ctx).Warn("baton-sentinel-one: granting role replaces the existing role on the scope",
 			zap.String("user_id", t.userID),
+			zap.String("scope_type", t.scopeType),
 			zap.String("scope_id", t.scopeID),
 			zap.String("replaced_role_id", e.RoleID),
 			zap.String("role_id", t.roleID),
