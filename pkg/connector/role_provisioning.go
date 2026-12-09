@@ -53,9 +53,6 @@ func resolveRoleAssignmentTarget(principal *v2.Resource, entitlement *v2.Entitle
 
 	// The user resource ID is the native SentinelOne user ID.
 	userID := principal.GetId().GetResource()
-	if userID == "" {
-		userID = principal.GetExternalId().GetId()
-	}
 	if !isNumericID(userID) {
 		return nil, invalidTarget("invalid user ID %q", userID)
 	}
