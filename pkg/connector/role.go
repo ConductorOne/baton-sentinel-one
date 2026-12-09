@@ -42,10 +42,13 @@ func roleResource(ctx context.Context, role *sentinelone.Role) (*v2.Resource, er
 	var name string
 	var id string
 
-	// scope roles and predefined roles have different fields
-	if role.RoleName != "" && role.RoleID != "" {
+	// In scopeRoles entries "id" is the account/site, so roleId must win whenever it is set.
+	if role.RoleID != "" {
 		id = role.RoleID
 		name = role.RoleName
+		if name == "" {
+			name = role.RoleID
+		}
 	} else {
 		id = role.ID
 		name = role.Name
