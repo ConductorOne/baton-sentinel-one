@@ -97,6 +97,42 @@ func TestDeleteUser(t *testing.T) {
 	}
 }
 
+func TestWriteAcceptsEmptySuccessBody(t *testing.T) {
+	writes := map[string]func(*Client) error{
+		"update": func(c *Client) error {
+			return c.UpdateUserScopeRoles(context.Background(), "1", []ScopeRoleAssignment{{ID: "100", RoleID: "9"}})
+		},
+		"delete": func(c *Client) error { return c.DeleteUser(context.Background(), "1") },
+	}
+	responses := []struct {
+		name string
+		code int
+		body string
+	}{
+		{"204 no content", http.StatusNoContent, ""},
+		{"200 empty body", http.StatusOK, ""},
+	}
+	for name, write := range writes {
+		for _, rr := range responses {
+			t.Run(name+"/"+rr.name, func(t *testing.T) {
+				client, reqs := newRecordingServer(t, rr.code, rr.body)
+				if err := write(client); err != nil {
+					t.Fatalf("got %v, want success", err)
+				}
+				if len(*reqs) != 1 {
+					t.Fatalf("requests = %d, want 1", len(*reqs))
+				}
+			})
+		}
+		t.Run(name+"/200 with errors", func(t *testing.T) {
+			client, _ := newRecordingServer(t, http.StatusOK, `{"errors":[{"code":4000010,"detail":"invalid","title":"Validation Error"}]}`)
+			if err := write(client); status.Code(err) != codes.InvalidArgument {
+				t.Fatalf("got %v, want InvalidArgument", err)
+			}
+		})
+	}
+}
+
 func TestGetUser(t *testing.T) {
 	client, reqs := newRecordingServer(t, http.StatusOK, `{"data":{"id":"1","scope":"site","scopeRoles":[{"id":"500","roleId":"9","siteName":"HQ"}]}}`)
 

@@ -1,6 +1,7 @@
 package sentinelone
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/http"
@@ -283,6 +284,38 @@ func (c *Client) doRequest(
 	queryParams url.Values,
 	extraOpts ...uhttp.RequestOption,
 ) error {
+	return c.send(ctx, method, rawURL, body, res, uhttp.WithJSONResponse, queryParams, extraOpts...)
+}
+
+// doWrite is doRequest for write calls whose success body the connector does not need.
+// A 204 or an empty 2xx body is accepted; a non-empty body is still decoded so errors
+// returned in an HTTP 200 body are still caught.
+func (c *Client) doWrite(ctx context.Context, method string, rawURL string, body interface{}, res interface{}) error {
+	return c.send(ctx, method, rawURL, body, res, withOptionalJSONResponse, nil)
+}
+
+// withOptionalJSONResponse decodes the body like uhttp.WithJSONResponse, except that it accepts
+// a 204 or an empty body. uhttp.WithJSONResponse fails on both when given a non-nil target.
+func withOptionalJSONResponse(res interface{}) uhttp.DoOption {
+	decode := uhttp.WithJSONResponse(res)
+	return func(resp *uhttp.WrapperResponse) error {
+		if resp.StatusCode == http.StatusNoContent || len(bytes.TrimSpace(resp.Body)) == 0 {
+			return nil
+		}
+		return decode(resp)
+	}
+}
+
+func (c *Client) send(
+	ctx context.Context,
+	method string,
+	rawURL string,
+	body interface{},
+	res interface{},
+	decoder func(interface{}) uhttp.DoOption,
+	queryParams url.Values,
+	extraOpts ...uhttp.RequestOption,
+) error {
 	parsedURL, err := url.Parse(rawURL)
 	if err != nil {
 		return fmt.Errorf("baton-sentinel-one: failed to parse URL: %w", err)
@@ -308,7 +341,7 @@ func (c *Client) doRequest(
 	var errRes ErrorResponse
 	doOpts := []uhttp.DoOption{uhttp.WithErrorResponse(&errRes)}
 	if res != nil {
-		doOpts = append(doOpts, uhttp.WithJSONResponse(res))
+		doOpts = append(doOpts, decoder(res))
 	}
 
 	rawResp, err := c.httpClient.Do(req, doOpts...)
