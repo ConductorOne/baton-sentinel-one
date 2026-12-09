@@ -116,6 +116,14 @@
           "isRequired": true
         }
       }
+    },
+    {
+      "name": "use-rbac",
+      "displayName": "Use RBAC role assignments",
+      "description": "Sync role assignments as scope-binding resources (role on account/site) instead of role-level grants. Enables role-on-scope requests and reviews in ConductorOne. When enabled, the legacy 'account/site/tenant scope' role entitlements are no longer synced and their grant history ends.",
+      "boolField": {
+        "suggestedValue": true
+      }
     }
   ],
   "displayName": "SentinelOne",
