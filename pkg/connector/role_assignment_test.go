@@ -8,7 +8,6 @@ import (
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/annotations"
-	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/pagination"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"google.golang.org/grpc/codes"
@@ -154,41 +153,6 @@ func TestSyncFlagOn(t *testing.T) {
 	}
 }
 
-func TestRoleAssignmentGrantIsUnimplemented(t *testing.T) {
-	ctx := context.Background()
-	srv := newRBACFixtureServer(t)
-	c, err := New(ctx, srv.URL, "test-token", true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	server, err := connectorbuilder.NewConnector(ctx, c)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	binding, err := roleAssignmentResource(
-		scopeRoleEntry("r1", "Admin", "1001"),
-		&v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: "1001"},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ents, _, err := roleAssignmentBuilder(nil, true).Entitlements(ctx, binding, rs.SyncOpAttrs{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	principal := &v2.Resource{Id: &v2.ResourceId{ResourceType: resourceTypeUser.Id, Resource: "u1"}}
-
-	_, err = server.Grant(ctx, &v2.GrantManagerServiceGrantRequest{Entitlement: ents[0], Principal: principal})
-	if status.Code(err) != codes.Unimplemented {
-		t.Errorf("Grant error = %v, want Unimplemented", err)
-	}
-	_, err = server.Revoke(ctx, &v2.GrantManagerServiceRevokeRequest{Grant: &v2.Grant{Entitlement: ents[0], Principal: principal}})
-	if status.Code(err) != codes.Unimplemented {
-		t.Errorf("Revoke error = %v, want Unimplemented", err)
-	}
-}
-
 func TestRolesOnScopeMatchesExactScope(t *testing.T) {
 	roles := []sentinelone.Role{
 		scopeRoleEntry("r1", "Admin", "1001"),
@@ -199,7 +163,7 @@ func TestRolesOnScopeMatchesExactScope(t *testing.T) {
 	if len(got) != 1 || got[0].RoleID != "r1" {
 		t.Errorf("rolesOnScope(1001) = %+v", got)
 	}
-	if hasRoleOnScope(roles, "2001", "r1") {
+	if hasScopeRole(roles, "2001", "r1") {
 		t.Error("account-level role must not match a site scope")
 	}
 }
@@ -287,5 +251,27 @@ func TestRoleAssignmentRegisteredButInertWhenFlagOff(t *testing.T) {
 	next = resultsToken(results)
 	if err != nil || len(grants) != 0 || next != "" {
 		t.Errorf("Grants with use-rbac off = %d, next %q, err %v; want none", len(grants), next, err)
+	}
+}
+
+// With use-rbac off the type stays registered, so Grant and Revoke must refuse to change roles.
+func TestRoleAssignmentProvisioningRefusedWhenFlagOff(t *testing.T) {
+	ctx := context.Background()
+	off := roleAssignmentBuilder(nil, false)
+	binding, err := roleAssignmentResource(
+		scopeRoleEntry("r1", "Admin", "1001"),
+		&v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: "1001"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ent := &v2.Entitlement{Resource: binding, Slug: roleAssignmentEntitlement}
+	principal := &v2.Resource{Id: &v2.ResourceId{ResourceType: resourceTypeUser.Id, Resource: "u1"}}
+
+	if _, _, err := off.Grant(ctx, principal, ent); status.Code(err) != codes.FailedPrecondition {
+		t.Errorf("Grant with use-rbac off: err = %v, want FailedPrecondition", err)
+	}
+	if _, err := off.Revoke(ctx, &v2.Grant{Entitlement: ent, Principal: principal}); status.Code(err) != codes.FailedPrecondition {
+		t.Errorf("Revoke with use-rbac off: err = %v, want FailedPrecondition", err)
 	}
 }
