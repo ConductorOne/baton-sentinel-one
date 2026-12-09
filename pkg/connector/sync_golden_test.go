@@ -191,7 +191,7 @@ func newGoldenHarness(t *testing.T) *goldenHarness {
 	fixture := newFixtureServer(t)
 	t.Cleanup(fixture.Close)
 
-	s1, err := New(ctx, fixture.URL, "token")
+	s1, err := New(ctx, fixture.URL, "token", false)
 	if err != nil {
 		t.Fatalf("creating connector: %v", err)
 	}
@@ -440,8 +440,14 @@ func TestInFlightToken(t *testing.T) {
 		}
 		replayed++
 
+		// Role List tokens wrap the bag together with the role IDs already emitted.
+		bagToken := want.RequestPageToken
+		var wrapped seenPageToken
+		if err := json.Unmarshal([]byte(bagToken), &wrapped); err == nil && wrapped.Bag != "" {
+			bagToken = wrapped.Bag
+		}
 		bag := &pagination.Bag{}
-		if err := bag.Unmarshal(want.RequestPageToken); err == nil && bag.Current() != nil {
+		if err := bag.Unmarshal(bagToken); err == nil && bag.Current() != nil {
 			required[want.Call+" "+want.ResourceTypeID+"/"+bag.ResourceTypeID()] = true
 		}
 	}
