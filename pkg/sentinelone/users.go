@@ -117,7 +117,7 @@ func (c *Client) UpdateUserScopeRoles(ctx context.Context, userID string, scopeR
 
 	var res ErrorResponse
 	body := dataEnvelope[UpdateUserRequest]{Data: UpdateUserRequest{ScopeRoles: scopeRoles}}
-	return c.doRequest(ctx, http.MethodPut, rawURL, body, &res, nil)
+	return c.doWrite(ctx, http.MethodPut, rawURL, body, &res)
 }
 
 // DeleteUser deletes a console user.
@@ -128,5 +128,5 @@ func (c *Client) DeleteUser(ctx context.Context, userID string) error {
 	}
 
 	var res ErrorResponse
-	return c.doRequest(ctx, http.MethodDelete, rawURL, nil, &res, nil)
+	return c.doWrite(ctx, http.MethodDelete, rawURL, nil, &res)
 }
