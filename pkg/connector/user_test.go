@@ -36,7 +36,7 @@ func validAccountFields() map[string]interface{} {
 
 func TestCreateAccount(t *testing.T) {
 	ctx := context.Background()
-	f, client := newFakeS1(t)
+	f, client := newTestServer(t)
 	ub := userBuilder(client)
 
 	resp, _, _, err := ub.CreateAccount(ctx, accountInfo(t, validAccountFields()), nil)
@@ -77,7 +77,7 @@ func TestCreateAccount(t *testing.T) {
 
 func TestCreateAccountValidation(t *testing.T) {
 	ctx := context.Background()
-	f, client := newFakeS1(t)
+	f, client := newTestServer(t)
 	ub := userBuilder(client)
 
 	cases := map[string]func(m map[string]interface{}){
@@ -104,7 +104,7 @@ func TestCreateAccountValidation(t *testing.T) {
 
 func TestDeleteUser(t *testing.T) {
 	ctx := context.Background()
-	f, client := newFakeS1(t)
+	f, client := newTestServer(t)
 	f.users["1"] = &sentinelone.User{ID: "1"}
 	ub := userBuilder(client)
 
@@ -151,7 +151,7 @@ func listUserIDs(t *testing.T, ub *userResourceType, parent *v2.ResourceId) []st
 }
 
 func TestUserListParents(t *testing.T) {
-	f, client := newFakeS1(t)
+	f, client := newTestServer(t)
 	f.users["1"] = &sentinelone.User{ID: "1", Scope: scopeTypeAccount}
 	f.users["2"] = &sentinelone.User{ID: "2", Scope: scopeTypeAccount}
 	f.users["3"] = &sentinelone.User{ID: "3", Scope: scopeTypeSite}
