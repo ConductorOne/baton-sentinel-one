@@ -28,7 +28,7 @@ The SentinelOne connector supports [automatic account provisioning](/product/adm
 
 When C1 creates a SentinelOne user, SentinelOne emails the new user an invitation to set up their sign-in. Every new user needs a first role, so the account creation form asks for:
 
-- **Email**: the user's email address. If a user with this email already exists, C1 links to that user instead of creating a new one.
+- **Email**: the user's email address. If a user with this email already exists, C1 links to that user instead of creating a new one. The existing user keeps their current access: the scope and role below are not added to them. To change an existing user's roles, update them in the SentinelOne management console.
 - **Full name**: the user's full name.
 - **Scope type**: `account` or `site`, depending on where the first role applies.
 - **Account or site ID**: the ID of the SentinelOne account or site.
