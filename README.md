@@ -49,12 +49,12 @@ baton resources
 - Sites
 - Roles
 
-It also supports provisioning:
+It also supports account provisioning:
 
-- Create console users (SentinelOne sends an invitation email) and delete them
-- Grant and revoke a role on a specific account (`account:<accountId>` entitlement) or site (`site:<siteId>` entitlement)
+- Create console users (SentinelOne sends an invitation email). Each new user needs an email, a full name, a scope type (`account` or `site`), the account or site ID, and the ID of the user's first role on it.
+- Delete console users
 
-The legacy `account scope`, `site scope` and `tenant scope` role entitlements are sync-only. To provision, the API token must belong to a user with the Admin role at the highest scope you want to manage.
+To provision, the API token must belong to a user with the Admin role at the highest scope you want to manage.
 
 # Contributing, Support and Issues
 

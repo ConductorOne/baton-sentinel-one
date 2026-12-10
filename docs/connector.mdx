@@ -1,8 +1,8 @@
 ---
 title: Set up a SentinelOne connector
 og:title: Set up a SentinelOne connector - C1 docs
-og:description: "C1 provides identity governance and just-in-time provisioning for SentinelOne. Integrate your SentinelOne instance with C1 to run user access reviews (UARs), enable just-in-time access requests, and automatically provision and deprovision access."
-description: "C1 provides identity governance and just-in-time provisioning for SentinelOne. Integrate your SentinelOne instance with C1 to run user access reviews (UARs), enable just-in-time access requests, and automatically provision and deprovision access."
+og:description: "C1 provides identity governance and just-in-time provisioning for SentinelOne. Integrate your SentinelOne instance with C1 to run user access reviews (UARs), enable just-in-time access requests, and automatically provision and deprovision accounts."
+description: "C1 provides identity governance and just-in-time provisioning for SentinelOne. Integrate your SentinelOne instance with C1 to run user access reviews (UARs), enable just-in-time access requests, and automatically provision and deprovision accounts."
 sidebarTitle: SentinelOne
 ---
 
@@ -13,7 +13,7 @@ sidebarTitle: SentinelOne
 | Accounts | <Icon icon="square-check" iconType="solid" color="#c937ae"/> | |
 | Users | <Icon icon="square-check" iconType="solid" color="#c937ae"/> | <Icon icon="square-check" iconType="solid" color="#c937ae"/> |
 | Service users | <Icon icon="square-check" iconType="solid" color="#c937ae"/> | |
-| Roles | <Icon icon="square-check" iconType="solid" color="#c937ae"/> | <Icon icon="square-check" iconType="solid" color="#c937ae"/> |
+| Roles | <Icon icon="square-check" iconType="solid" color="#c937ae"/> | |
 | Sites | <Icon icon="square-check" iconType="solid" color="#c937ae"/> | |
 
 **Additional functionality:**
@@ -22,21 +22,7 @@ The SentinelOne connector supports [automatic account provisioning](/product/adm
 **Notes:**
 - In this table, **Accounts** are SentinelOne accounts (the containers that hold sites). People who sign in to the SentinelOne console are listed as **Users**.
 - Users who only have access at the account level appear under each SentinelOne account they belong to. Users with site-level or global access appear once, without a parent account.
-- Disabling a user is not supported. To remove someone's access, delete the user or remove their roles.
-
-### Role entitlements
-
-Each SentinelOne role has two kinds of entitlements in C1:
-
-- **Per account and per site**, for example **Admin on account Acme** or **Viewer on site London**. Use these to request, grant, and revoke access. Granting one gives the user that role on that account or site only.
-- **By access level**, for example **Admin Role with account scope**. These show that a user holds the role at that level, but they can't be requested or provisioned. Request the account- or site-specific entitlement instead.
-
-When you provision roles, keep the following in mind:
-
-- **One role per account or site.** A SentinelOne user holds a single role on each account or site. Granting a different role on the same account or site replaces the role the user had there. Your next sync removes the old grant from C1.
-- **Matching access level.** A user with account-level access can only be given roles on accounts, and a user with site-level access can only be given roles on sites. Users with global access can't be given account or site roles through C1.
-- **Last role.** A user must keep at least one role. To remove a user's last role, delete the user instead.
-- Roles can be provisioned to users only, not to service users.
+- Disabling a user is not supported. To remove someone's access, delete the user.
 
 ### Account provisioning
 
@@ -50,6 +36,8 @@ When C1 creates a SentinelOne user, SentinelOne emails the new user an invitatio
 
 You can find account, site, and role IDs in the SentinelOne management console, or on the matching resources in C1 after a sync.
 
+When C1 deprovisions a user, the user is deleted from SentinelOne.
+
 ## Gather SentinelOne credentials 
 
 Configuring the connector requires you to pass in credentials generated in SentinelOne. Gather these credentials before you move on. 
@@ -61,7 +49,7 @@ A user with access to the SentinelOne management console must perform this task.
 The API token has the same role and access level as the SentinelOne user who creates it.
 
 - **Sync only:** the user needs a role that can view users, accounts, sites, and roles at every level you want to see in C1.
-- **Provisioning:** the user needs the **Admin** role at the highest level you want C1 to manage. For example, a token created by a site Admin can't manage account-level users or roles.
+- **Account provisioning:** the user needs the **Admin** role at the highest level you want C1 to manage. For example, a token created by a site Admin can't create or delete account-level users.
 
 ### Generate a SentinelOne API token
 
