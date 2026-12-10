@@ -122,9 +122,9 @@ func (u *userResourceType) List(ctx context.Context, parentId *v2.ResourceId, pT
 // account-scoped principals under their accounts, all others at the top level.
 func belongsToListParent(scope string, parentID *v2.ResourceId) bool {
 	if parentID == nil {
-		return scope != scopeTypeAccount
+		return scope != resourceTypeAccount.Id
 	}
-	return scope == scopeTypeAccount
+	return scope == resourceTypeAccount.Id
 }
 
 func (u *userResourceType) Entitlements(_ context.Context, _ *v2.Resource, _ *pagination.Token) ([]*v2.Entitlement, string, annotations.Annotations, error) {
@@ -181,8 +181,8 @@ func parseNewAccountInput(accountInfo *v2.AccountInfo) (*newAccountInput, error)
 	if in.fullName == "" {
 		errs = append(errs, fmt.Errorf("%s is required", accountFieldFullName))
 	}
-	if in.scopeType != scopeTypeAccount && in.scopeType != scopeTypeSite {
-		errs = append(errs, fmt.Errorf("%s must be %q or %q", accountFieldScopeType, scopeTypeAccount, scopeTypeSite))
+	if in.scopeType != resourceTypeAccount.Id && in.scopeType != resourceTypeSite.Id {
+		errs = append(errs, fmt.Errorf("%s must be %q or %q", accountFieldScopeType, resourceTypeAccount.Id, resourceTypeSite.Id))
 	}
 	if _, err := strconv.ParseUint(in.scopeID, 10, 64); err != nil {
 		errs = append(errs, fmt.Errorf("%s must be a numeric account or site ID", accountFieldScopeID))
@@ -199,7 +199,7 @@ func parseNewAccountInput(accountInfo *v2.AccountInfo) (*newAccountInput, error)
 
 // parentForScope returns the parent the user is listed under by List.
 func parentForScope(scopeType, scopeID string) *v2.ResourceId {
-	if scopeType != scopeTypeAccount {
+	if scopeType != resourceTypeAccount.Id {
 		return nil
 	}
 	return &v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: scopeID}

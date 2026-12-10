@@ -152,10 +152,10 @@ func listUserIDs(t *testing.T, ub *userResourceType, parent *v2.ResourceId) []st
 
 func TestUserListParents(t *testing.T) {
 	f, client := newTestServer(t)
-	f.users["1"] = &sentinelone.User{ID: "1", Scope: scopeTypeAccount}
-	f.users["2"] = &sentinelone.User{ID: "2", Scope: scopeTypeAccount}
-	f.users["3"] = &sentinelone.User{ID: "3", Scope: scopeTypeSite}
-	f.users["4"] = &sentinelone.User{ID: "4", Scope: scopeTypeTenant}
+	f.users["1"] = &sentinelone.User{ID: "1", Scope: resourceTypeAccount.Id}
+	f.users["2"] = &sentinelone.User{ID: "2", Scope: resourceTypeAccount.Id}
+	f.users["3"] = &sentinelone.User{ID: "3", Scope: resourceTypeSite.Id}
+	f.users["4"] = &sentinelone.User{ID: "4", Scope: "tenant"}
 	f.userAccounts = map[string][]string{"1": {"100", "200"}, "2": {"200"}, "3": {"100"}, "4": {"100", "200"}}
 	ub := userBuilder(client)
 
@@ -170,6 +170,35 @@ func TestUserListParents(t *testing.T) {
 	}
 	if got := listUserIDs(t, ub, nil); !reflect.DeepEqual(got, []string{"3", "4"}) {
 		t.Errorf("top-level users = %v", got)
+	}
+}
+
+func TestServiceUserListParents(t *testing.T) {
+	f, client := newTestServer(t)
+	f.serviceUsers = []sentinelone.ServiceUser{
+		{ID: "1", Scope: resourceTypeAccount.Id},
+		{ID: "2", Scope: resourceTypeSite.Id},
+		{ID: "3", Scope: "tenant"},
+	}
+	f.userAccounts = map[string][]string{"1": {"100"}, "2": {"100"}, "3": {"100"}}
+	sb := serviceUserBuilder(client)
+
+	list := func(parent *v2.ResourceId) []string {
+		resources, _, _, err := sb.List(context.Background(), parent, &pagination.Token{})
+		if err != nil {
+			t.Fatalf("list: %v", err)
+		}
+		var ids []string
+		for _, r := range resources {
+			ids = append(ids, r.GetId().GetResource())
+		}
+		return ids
+	}
+	if got := list(&v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: "100"}); !reflect.DeepEqual(got, []string{"1"}) {
+		t.Errorf("account 100 service users = %v", got)
+	}
+	if got := list(nil); !reflect.DeepEqual(got, []string{"2", "3"}) {
+		t.Errorf("top-level service users = %v", got)
 	}
 }
 
