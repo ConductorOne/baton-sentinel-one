@@ -52,8 +52,7 @@ func (s *siteResourceType) List(ctx context.Context, parentId *v2.ResourceId, op
 	}
 
 	sites, nextCursor, err := s.client.GetSites(ctx, sentinelone.ParamsMap{
-		accountsFilter: parentId.Resource,
-		cursor:         page,
+		cursor: page,
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to list sites: %w", err)

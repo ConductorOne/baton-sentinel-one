@@ -12,22 +12,13 @@ import (
 	"github.com/conductorone/baton-sentinel-one/pkg/sentinelone"
 )
 
-type putRecord struct {
-	userID     string
-	scopeRoles []sentinelone.ScopeRoleAssignment
-}
-
 // testServer is an in-memory SentinelOne API covering the endpoints the connector calls.
 type testServer struct {
 	mu           sync.Mutex
 	users        map[string]*sentinelone.User
 	serviceUsers []sentinelone.ServiceUser
-	accounts     []sentinelone.Account
-	sites        []sentinelone.Site
-	roles        []sentinelone.Role
-	// userAccounts maps a user ID to the account IDs matched by the accountIds filter.
+	// userAccounts maps a user or service user ID to the account IDs matched by the accountIds filter.
 	userAccounts map[string][]string
-	puts         []putRecord
 	posts        []sentinelone.CreateUserRequest
 	deletes      []string
 	nextID       string
@@ -66,9 +57,6 @@ func (f *testServer) serve(w http.ResponseWriter, r *http.Request) {
 		var out []sentinelone.User
 		for _, u := range f.sortedUsers() {
 			if v := q.Get("email"); v != "" && !strings.Contains(strings.ToLower(u.Email), strings.ToLower(v)) {
-				continue
-			}
-			if v := q.Get("roleIds"); v != "" && !slices.ContainsFunc(u.ScopeRoles, func(e sentinelone.Role) bool { return e.RoleID == v }) {
 				continue
 			}
 			if v := q.Get("accountIds"); v != "" && !slices.Contains(f.userAccounts[u.ID], v) {
@@ -110,20 +98,6 @@ func (f *testServer) serve(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet:
 			writeJSON(w, http.StatusOK, map[string]interface{}{"data": u})
-		case http.MethodPut:
-			var body struct {
-				Data sentinelone.UpdateUserRequest `json:"data"`
-			}
-			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-				writeAPIError(w, http.StatusBadRequest, 4000010, "bad body")
-				return
-			}
-			f.puts = append(f.puts, putRecord{userID: id, scopeRoles: body.Data.ScopeRoles})
-			u.ScopeRoles = nil
-			for _, sr := range body.Data.ScopeRoles {
-				u.ScopeRoles = append(u.ScopeRoles, sentinelone.Role{ID: sr.ID, RoleID: sr.RoleID})
-			}
-			writeJSON(w, http.StatusOK, map[string]interface{}{"data": u})
 		case http.MethodDelete:
 			f.deletes = append(f.deletes, id)
 			delete(f.users, id)
@@ -135,28 +109,12 @@ func (f *testServer) serve(w http.ResponseWriter, r *http.Request) {
 	case path == "service-users":
 		var out []sentinelone.ServiceUser
 		for _, su := range f.serviceUsers {
-			if v := q.Get("roleIds"); v != "" && !slices.ContainsFunc(su.ScopeRoles, func(e sentinelone.Role) bool { return e.RoleID == v }) {
+			if v := q.Get("accountIds"); v != "" && !slices.Contains(f.userAccounts[su.ID], v) {
 				continue
 			}
 			out = append(out, su)
 		}
 		writeJSON(w, http.StatusOK, map[string]interface{}{"data": out, "pagination": empty})
-
-	case path == "accounts":
-		writeJSON(w, http.StatusOK, map[string]interface{}{"data": f.accounts, "pagination": empty})
-
-	case path == "sites":
-		var out []sentinelone.Site
-		for _, s := range f.sites {
-			if v := q.Get("accountIds"); v != "" && s.AccountID != v {
-				continue
-			}
-			out = append(out, s)
-		}
-		writeJSON(w, http.StatusOK, map[string]interface{}{"data": map[string]interface{}{"sites": out}, "pagination": empty})
-
-	case path == "rbac/roles":
-		writeJSON(w, http.StatusOK, map[string]interface{}{"data": f.roles, "pagination": empty})
 
 	default:
 		w.WriteHeader(http.StatusNotFound)

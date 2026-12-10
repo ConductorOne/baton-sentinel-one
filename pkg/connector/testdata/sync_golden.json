@@ -521,6 +521,17 @@
           "resource": "a1",
           "resource_type": "account"
         }
+      },
+      {
+        "display_name": "Site Two",
+        "id": {
+          "resource": "s2",
+          "resource_type": "site"
+        },
+        "parent_resource_id": {
+          "resource": "a1",
+          "resource_type": "account"
+        }
       }
     ]
   },
@@ -533,9 +544,9 @@
     "annotations": [],
     "items": [
       {
-        "display_name": "Site Two",
+        "display_name": "Site Three",
         "id": {
-          "resource": "s2",
+          "resource": "s3",
           "resource_type": "site"
         },
         "parent_resource_id": {
@@ -595,6 +606,38 @@
     "resource_type_id": "site",
     "parent": "account/a2",
     "request_page_token": "",
+    "next_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"site\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "display_name": "Site One",
+        "id": {
+          "resource": "s1",
+          "resource_type": "site"
+        },
+        "parent_resource_id": {
+          "resource": "a2",
+          "resource_type": "account"
+        }
+      },
+      {
+        "display_name": "Site Two",
+        "id": {
+          "resource": "s2",
+          "resource_type": "site"
+        },
+        "parent_resource_id": {
+          "resource": "a2",
+          "resource_type": "account"
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "site",
+    "parent": "account/a2",
+    "request_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"site\"}}",
     "next_page_token": "",
     "annotations": [],
     "items": [
@@ -1080,7 +1123,7 @@
     "resource_type_id": "role",
     "resource_id": "role/r-admin",
     "request_page_token": "",
-    "next_page_token": "{\"states\":[{\"type\":\"site\"}],\"current_state\":{\"type\":\"account\"}}",
+    "next_page_token": "",
     "annotations": [],
     "items": [
       {
@@ -1233,291 +1276,6 @@
     ]
   },
   {
-    "call": "ListEntitlements",
-    "resource_type_id": "role",
-    "resource_id": "role/r-admin",
-    "request_page_token": "{\"states\":[{\"type\":\"site\"}],\"current_state\":{\"type\":\"account\"}}",
-    "next_page_token": "{\"states\":[{\"type\":\"site\"}],\"current_state\":{\"token\":\"c2\",\"type\":\"account\"}}",
-    "annotations": [],
-    "items": [
-      {
-        "description": "Admin role on the SentinelOne account Account One",
-        "display_name": "Admin on account Account One",
-        "grantable_to": [
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "User",
-            "id": "user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          },
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "Service User",
-            "id": "service_user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          }
-        ],
-        "id": "role:r-admin:account:a1",
-        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
-        "resource": {
-          "annotations": [
-            {
-              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-            }
-          ],
-          "display_name": "Admin",
-          "id": {
-            "resource": "r-admin",
-            "resource_type": "role"
-          },
-          "profile": {
-            "role_id": "r-admin",
-            "role_name": "Admin"
-          }
-        },
-        "slug": "account:a1"
-      }
-    ]
-  },
-  {
-    "call": "ListEntitlements",
-    "resource_type_id": "role",
-    "resource_id": "role/r-admin",
-    "request_page_token": "{\"states\":[{\"type\":\"site\"}],\"current_state\":{\"token\":\"c2\",\"type\":\"account\"}}",
-    "next_page_token": "{\"states\":[],\"current_state\":{\"type\":\"site\"}}",
-    "annotations": [],
-    "items": [
-      {
-        "description": "Admin role on the SentinelOne account Account Two",
-        "display_name": "Admin on account Account Two",
-        "grantable_to": [
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "User",
-            "id": "user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          },
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "Service User",
-            "id": "service_user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          }
-        ],
-        "id": "role:r-admin:account:a2",
-        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
-        "resource": {
-          "annotations": [
-            {
-              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-            }
-          ],
-          "display_name": "Admin",
-          "id": {
-            "resource": "r-admin",
-            "resource_type": "role"
-          },
-          "profile": {
-            "role_id": "r-admin",
-            "role_name": "Admin"
-          }
-        },
-        "slug": "account:a2"
-      }
-    ]
-  },
-  {
-    "call": "ListEntitlements",
-    "resource_type_id": "role",
-    "resource_id": "role/r-admin",
-    "request_page_token": "{\"states\":[],\"current_state\":{\"type\":\"site\"}}",
-    "next_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"site\"}}",
-    "annotations": [],
-    "items": [
-      {
-        "description": "Admin role on the SentinelOne site Site One",
-        "display_name": "Admin on site Site One",
-        "grantable_to": [
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "User",
-            "id": "user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          },
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "Service User",
-            "id": "service_user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          }
-        ],
-        "id": "role:r-admin:site:s1",
-        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
-        "resource": {
-          "annotations": [
-            {
-              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-            }
-          ],
-          "display_name": "Admin",
-          "id": {
-            "resource": "r-admin",
-            "resource_type": "role"
-          },
-          "profile": {
-            "role_id": "r-admin",
-            "role_name": "Admin"
-          }
-        },
-        "slug": "site:s1"
-      },
-      {
-        "description": "Admin role on the SentinelOne site Site Two",
-        "display_name": "Admin on site Site Two",
-        "grantable_to": [
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "User",
-            "id": "user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          },
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "Service User",
-            "id": "service_user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          }
-        ],
-        "id": "role:r-admin:site:s2",
-        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
-        "resource": {
-          "annotations": [
-            {
-              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-            }
-          ],
-          "display_name": "Admin",
-          "id": {
-            "resource": "r-admin",
-            "resource_type": "role"
-          },
-          "profile": {
-            "role_id": "r-admin",
-            "role_name": "Admin"
-          }
-        },
-        "slug": "site:s2"
-      }
-    ]
-  },
-  {
-    "call": "ListEntitlements",
-    "resource_type_id": "role",
-    "resource_id": "role/r-admin",
-    "request_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"site\"}}",
-    "next_page_token": "",
-    "annotations": [],
-    "items": [
-      {
-        "description": "Admin role on the SentinelOne site Site Three",
-        "display_name": "Admin on site Site Three",
-        "grantable_to": [
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "User",
-            "id": "user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          },
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "Service User",
-            "id": "service_user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          }
-        ],
-        "id": "role:r-admin:site:s3",
-        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
-        "resource": {
-          "annotations": [
-            {
-              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-            }
-          ],
-          "display_name": "Admin",
-          "id": {
-            "resource": "r-admin",
-            "resource_type": "role"
-          },
-          "profile": {
-            "role_id": "r-admin",
-            "role_name": "Admin"
-          }
-        },
-        "slug": "site:s3"
-      }
-    ]
-  },
-  {
     "call": "ListGrants",
     "resource_type_id": "role",
     "resource_id": "role/r-admin",
@@ -1645,7 +1403,7 @@
     "resource_type_id": "role",
     "resource_id": "role/r-viewer",
     "request_page_token": "",
-    "next_page_token": "{\"states\":[{\"type\":\"site\"}],\"current_state\":{\"type\":\"account\"}}",
+    "next_page_token": "",
     "annotations": [],
     "items": [
       {
@@ -1798,291 +1556,6 @@
     ]
   },
   {
-    "call": "ListEntitlements",
-    "resource_type_id": "role",
-    "resource_id": "role/r-viewer",
-    "request_page_token": "{\"states\":[{\"type\":\"site\"}],\"current_state\":{\"type\":\"account\"}}",
-    "next_page_token": "{\"states\":[{\"type\":\"site\"}],\"current_state\":{\"token\":\"c2\",\"type\":\"account\"}}",
-    "annotations": [],
-    "items": [
-      {
-        "description": "Viewer role on the SentinelOne account Account One",
-        "display_name": "Viewer on account Account One",
-        "grantable_to": [
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "User",
-            "id": "user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          },
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "Service User",
-            "id": "service_user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          }
-        ],
-        "id": "role:r-viewer:account:a1",
-        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
-        "resource": {
-          "annotations": [
-            {
-              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-            }
-          ],
-          "display_name": "Viewer",
-          "id": {
-            "resource": "r-viewer",
-            "resource_type": "role"
-          },
-          "profile": {
-            "role_id": "r-viewer",
-            "role_name": "Viewer"
-          }
-        },
-        "slug": "account:a1"
-      }
-    ]
-  },
-  {
-    "call": "ListEntitlements",
-    "resource_type_id": "role",
-    "resource_id": "role/r-viewer",
-    "request_page_token": "{\"states\":[{\"type\":\"site\"}],\"current_state\":{\"token\":\"c2\",\"type\":\"account\"}}",
-    "next_page_token": "{\"states\":[],\"current_state\":{\"type\":\"site\"}}",
-    "annotations": [],
-    "items": [
-      {
-        "description": "Viewer role on the SentinelOne account Account Two",
-        "display_name": "Viewer on account Account Two",
-        "grantable_to": [
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "User",
-            "id": "user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          },
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "Service User",
-            "id": "service_user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          }
-        ],
-        "id": "role:r-viewer:account:a2",
-        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
-        "resource": {
-          "annotations": [
-            {
-              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-            }
-          ],
-          "display_name": "Viewer",
-          "id": {
-            "resource": "r-viewer",
-            "resource_type": "role"
-          },
-          "profile": {
-            "role_id": "r-viewer",
-            "role_name": "Viewer"
-          }
-        },
-        "slug": "account:a2"
-      }
-    ]
-  },
-  {
-    "call": "ListEntitlements",
-    "resource_type_id": "role",
-    "resource_id": "role/r-viewer",
-    "request_page_token": "{\"states\":[],\"current_state\":{\"type\":\"site\"}}",
-    "next_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"site\"}}",
-    "annotations": [],
-    "items": [
-      {
-        "description": "Viewer role on the SentinelOne site Site One",
-        "display_name": "Viewer on site Site One",
-        "grantable_to": [
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "User",
-            "id": "user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          },
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "Service User",
-            "id": "service_user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          }
-        ],
-        "id": "role:r-viewer:site:s1",
-        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
-        "resource": {
-          "annotations": [
-            {
-              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-            }
-          ],
-          "display_name": "Viewer",
-          "id": {
-            "resource": "r-viewer",
-            "resource_type": "role"
-          },
-          "profile": {
-            "role_id": "r-viewer",
-            "role_name": "Viewer"
-          }
-        },
-        "slug": "site:s1"
-      },
-      {
-        "description": "Viewer role on the SentinelOne site Site Two",
-        "display_name": "Viewer on site Site Two",
-        "grantable_to": [
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "User",
-            "id": "user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          },
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "Service User",
-            "id": "service_user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          }
-        ],
-        "id": "role:r-viewer:site:s2",
-        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
-        "resource": {
-          "annotations": [
-            {
-              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-            }
-          ],
-          "display_name": "Viewer",
-          "id": {
-            "resource": "r-viewer",
-            "resource_type": "role"
-          },
-          "profile": {
-            "role_id": "r-viewer",
-            "role_name": "Viewer"
-          }
-        },
-        "slug": "site:s2"
-      }
-    ]
-  },
-  {
-    "call": "ListEntitlements",
-    "resource_type_id": "role",
-    "resource_id": "role/r-viewer",
-    "request_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"site\"}}",
-    "next_page_token": "",
-    "annotations": [],
-    "items": [
-      {
-        "description": "Viewer role on the SentinelOne site Site Three",
-        "display_name": "Viewer on site Site Three",
-        "grantable_to": [
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "User",
-            "id": "user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          },
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "Service User",
-            "id": "service_user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          }
-        ],
-        "id": "role:r-viewer:site:s3",
-        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
-        "resource": {
-          "annotations": [
-            {
-              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-            }
-          ],
-          "display_name": "Viewer",
-          "id": {
-            "resource": "r-viewer",
-            "resource_type": "role"
-          },
-          "profile": {
-            "role_id": "r-viewer",
-            "role_name": "Viewer"
-          }
-        },
-        "slug": "site:s3"
-      }
-    ]
-  },
-  {
     "call": "ListGrants",
     "resource_type_id": "role",
     "resource_id": "role/r-viewer",
@@ -2143,7 +1616,7 @@
     "resource_type_id": "role",
     "resource_id": "role/r-custom",
     "request_page_token": "",
-    "next_page_token": "{\"states\":[{\"type\":\"site\"}],\"current_state\":{\"type\":\"account\"}}",
+    "next_page_token": "",
     "annotations": [],
     "items": [
       {
@@ -2292,291 +1765,6 @@
           }
         },
         "slug": "tenant scope"
-      }
-    ]
-  },
-  {
-    "call": "ListEntitlements",
-    "resource_type_id": "role",
-    "resource_id": "role/r-custom",
-    "request_page_token": "{\"states\":[{\"type\":\"site\"}],\"current_state\":{\"type\":\"account\"}}",
-    "next_page_token": "{\"states\":[{\"type\":\"site\"}],\"current_state\":{\"token\":\"c2\",\"type\":\"account\"}}",
-    "annotations": [],
-    "items": [
-      {
-        "description": "Custom SOC role on the SentinelOne account Account One",
-        "display_name": "Custom SOC on account Account One",
-        "grantable_to": [
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "User",
-            "id": "user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          },
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "Service User",
-            "id": "service_user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          }
-        ],
-        "id": "role:r-custom:account:a1",
-        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
-        "resource": {
-          "annotations": [
-            {
-              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-            }
-          ],
-          "display_name": "Custom SOC",
-          "id": {
-            "resource": "r-custom",
-            "resource_type": "role"
-          },
-          "profile": {
-            "role_id": "r-custom",
-            "role_name": "Custom SOC"
-          }
-        },
-        "slug": "account:a1"
-      }
-    ]
-  },
-  {
-    "call": "ListEntitlements",
-    "resource_type_id": "role",
-    "resource_id": "role/r-custom",
-    "request_page_token": "{\"states\":[{\"type\":\"site\"}],\"current_state\":{\"token\":\"c2\",\"type\":\"account\"}}",
-    "next_page_token": "{\"states\":[],\"current_state\":{\"type\":\"site\"}}",
-    "annotations": [],
-    "items": [
-      {
-        "description": "Custom SOC role on the SentinelOne account Account Two",
-        "display_name": "Custom SOC on account Account Two",
-        "grantable_to": [
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "User",
-            "id": "user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          },
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "Service User",
-            "id": "service_user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          }
-        ],
-        "id": "role:r-custom:account:a2",
-        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
-        "resource": {
-          "annotations": [
-            {
-              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-            }
-          ],
-          "display_name": "Custom SOC",
-          "id": {
-            "resource": "r-custom",
-            "resource_type": "role"
-          },
-          "profile": {
-            "role_id": "r-custom",
-            "role_name": "Custom SOC"
-          }
-        },
-        "slug": "account:a2"
-      }
-    ]
-  },
-  {
-    "call": "ListEntitlements",
-    "resource_type_id": "role",
-    "resource_id": "role/r-custom",
-    "request_page_token": "{\"states\":[],\"current_state\":{\"type\":\"site\"}}",
-    "next_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"site\"}}",
-    "annotations": [],
-    "items": [
-      {
-        "description": "Custom SOC role on the SentinelOne site Site One",
-        "display_name": "Custom SOC on site Site One",
-        "grantable_to": [
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "User",
-            "id": "user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          },
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "Service User",
-            "id": "service_user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          }
-        ],
-        "id": "role:r-custom:site:s1",
-        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
-        "resource": {
-          "annotations": [
-            {
-              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-            }
-          ],
-          "display_name": "Custom SOC",
-          "id": {
-            "resource": "r-custom",
-            "resource_type": "role"
-          },
-          "profile": {
-            "role_id": "r-custom",
-            "role_name": "Custom SOC"
-          }
-        },
-        "slug": "site:s1"
-      },
-      {
-        "description": "Custom SOC role on the SentinelOne site Site Two",
-        "display_name": "Custom SOC on site Site Two",
-        "grantable_to": [
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "User",
-            "id": "user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          },
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "Service User",
-            "id": "service_user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          }
-        ],
-        "id": "role:r-custom:site:s2",
-        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
-        "resource": {
-          "annotations": [
-            {
-              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-            }
-          ],
-          "display_name": "Custom SOC",
-          "id": {
-            "resource": "r-custom",
-            "resource_type": "role"
-          },
-          "profile": {
-            "role_id": "r-custom",
-            "role_name": "Custom SOC"
-          }
-        },
-        "slug": "site:s2"
-      }
-    ]
-  },
-  {
-    "call": "ListEntitlements",
-    "resource_type_id": "role",
-    "resource_id": "role/r-custom",
-    "request_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"site\"}}",
-    "next_page_token": "",
-    "annotations": [],
-    "items": [
-      {
-        "description": "Custom SOC role on the SentinelOne site Site Three",
-        "display_name": "Custom SOC on site Site Three",
-        "grantable_to": [
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "User",
-            "id": "user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          },
-          {
-            "annotations": [
-              {
-                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
-              }
-            ],
-            "display_name": "Service User",
-            "id": "service_user",
-            "traits": [
-              "TRAIT_USER"
-            ]
-          }
-        ],
-        "id": "role:r-custom:site:s3",
-        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
-        "resource": {
-          "annotations": [
-            {
-              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-            }
-          ],
-          "display_name": "Custom SOC",
-          "id": {
-            "resource": "r-custom",
-            "resource_type": "role"
-          },
-          "profile": {
-            "role_id": "r-custom",
-            "role_name": "Custom SOC"
-          }
-        },
-        "slug": "site:s3"
       }
     ]
   },
@@ -2987,24 +2175,6 @@
   },
   {
     "call": "ListEntitlements",
-    "resource_type_id": "service_user",
-    "resource_id": "service_user/su1",
-    "request_page_token": "",
-    "next_page_token": "",
-    "annotations": [],
-    "items": []
-  },
-  {
-    "call": "ListGrants",
-    "resource_type_id": "service_user",
-    "resource_id": "service_user/su1",
-    "request_page_token": "",
-    "next_page_token": "",
-    "annotations": [],
-    "items": []
-  },
-  {
-    "call": "ListEntitlements",
     "resource_type_id": "site",
     "resource_id": "site/s3",
     "request_page_token": "",
@@ -3049,7 +2219,7 @@
             "resource_type": "site"
           },
           "parent_resource_id": {
-            "resource": "a2",
+            "resource": "a1",
             "resource_type": "account"
           }
         },
@@ -3080,6 +2250,24 @@
     "resource_type_id": "site",
     "resource_id": "site/s3",
     "request_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListEntitlements",
+    "resource_type_id": "service_user",
+    "resource_id": "service_user/su1",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "service_user",
+    "resource_id": "service_user/su1",
+    "request_page_token": "",
     "next_page_token": "",
     "annotations": [],
     "items": []
