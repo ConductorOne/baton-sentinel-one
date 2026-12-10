@@ -222,3 +222,78 @@ func TestUserResourceStatus(t *testing.T) {
 		})
 	}
 }
+
+func TestCreateAccountExistingUser(t *testing.T) {
+	acct := func(id string) *v2.ResourceId {
+		return &v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: id}
+	}
+	cases := map[string]struct {
+		existing     sentinelone.User
+		scopeType    string
+		scopeID      string
+		lookupMisses int
+		wantParent   *v2.ResourceId
+	}{
+		"site user requested on an account": {
+			existing:  sentinelone.User{Scope: resourceTypeSite.Id, ScopeRoles: []sentinelone.Role{{ID: "300", RoleID: "1"}}},
+			scopeType: "account", scopeID: "100",
+		},
+		"tenant user requested on an account": {
+			existing:  sentinelone.User{Scope: "tenant"},
+			scopeType: "account", scopeID: "100",
+		},
+		"account user requested on a site": {
+			existing:  sentinelone.User{Scope: resourceTypeAccount.Id, ScopeRoles: []sentinelone.Role{{ID: "200", RoleID: "1"}}},
+			scopeType: "site", scopeID: "300",
+			wantParent: acct("200"),
+		},
+		"account user requested on one of their accounts": {
+			existing: sentinelone.User{Scope: resourceTypeAccount.Id, ScopeRoles: []sentinelone.Role{
+				{ID: "200", RoleID: "1"}, {ID: "100", RoleID: "1"},
+			}},
+			scopeType: "account", scopeID: "100",
+			wantParent: acct("100"),
+		},
+		"account user requested on another account": {
+			existing:  sentinelone.User{Scope: resourceTypeAccount.Id, ScopeRoles: []sentinelone.Role{{ID: "200", RoleID: "1"}}},
+			scopeType: "account", scopeID: "100",
+			wantParent: acct("200"),
+		},
+		"conflict on create": {
+			existing:  sentinelone.User{Scope: resourceTypeSite.Id, ScopeRoles: []sentinelone.Role{{ID: "300", RoleID: "1"}}},
+			scopeType: "account", scopeID: "100", lookupMisses: 1,
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			f, client := newTestServer(t)
+			existing := tc.existing
+			existing.ID, existing.Email = "1", "new@example.com"
+			f.users["1"] = &existing
+			f.emailLookupMisses = tc.lookupMisses
+
+			fields := validAccountFields()
+			fields[accountFieldScopeType] = tc.scopeType
+			fields[accountFieldScopeID] = tc.scopeID
+			resp, _, _, err := userBuilder(client).CreateAccount(context.Background(), accountInfo(t, fields), nil)
+			if err != nil {
+				t.Fatalf("create: %v", err)
+			}
+			res, ok := resp.(*v2.CreateAccountResponse_AlreadyExistsResult)
+			if !ok {
+				t.Fatalf("got %T, want already-exists result", resp)
+			}
+			r := res.GetResource()
+			if r.GetId().GetResource() != "1" {
+				t.Fatalf("resource = %v, want user 1", r.GetId())
+			}
+			if got := r.GetParentResourceId(); !reflect.DeepEqual(got, tc.wantParent) && (got != nil || tc.wantParent != nil) {
+				t.Fatalf("parent = %v, want %v", got, tc.wantParent)
+			}
+			// The requested role is never written to the existing user.
+			if !reflect.DeepEqual(f.users["1"].ScopeRoles, tc.existing.ScopeRoles) {
+				t.Fatalf("scope roles changed to %v", f.users["1"].ScopeRoles)
+			}
+		})
+	}
+}

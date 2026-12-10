@@ -197,7 +197,7 @@ func parseNewAccountInput(accountInfo *v2.AccountInfo) (*newAccountInput, error)
 	return in, nil
 }
 
-// parentForScope returns the parent the user is listed under by List.
+// parentForScope returns the parent List emits a newly created user under.
 func parentForScope(scopeType, scopeID string) *v2.ResourceId {
 	if scopeType != resourceTypeAccount.Id {
 		return nil
@@ -205,8 +205,32 @@ func parentForScope(scopeType, scopeID string) *v2.ResourceId {
 	return &v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: scopeID}
 }
 
-func (u *userResourceType) alreadyExists(user *sentinelone.User, parent *v2.ResourceId) (connectorbuilder.CreateAccountResponse, []*v2.PlaintextData, annotations.Annotations, error) {
-	ur, err := userResource(user, parent)
+// parentForExistingUser returns the parent List emits an existing user under, preferring the
+// requested account when the user belongs to it.
+func parentForExistingUser(user *sentinelone.User, in *newAccountInput) *v2.ResourceId {
+	if user.Scope != resourceTypeAccount.Id {
+		return nil
+	}
+	accountID := ""
+	for _, sr := range user.ScopeRoles {
+		if in.scopeType == resourceTypeAccount.Id && sr.ID == in.scopeID {
+			accountID = sr.ID
+			break
+		}
+		if accountID == "" {
+			accountID = sr.ID
+		}
+	}
+	if accountID == "" {
+		return nil
+	}
+	return &v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: accountID}
+}
+
+// alreadyExists links the existing user as is: the requested scope and role are not applied,
+// roles are managed through their own grants.
+func (u *userResourceType) alreadyExists(user *sentinelone.User, in *newAccountInput) (connectorbuilder.CreateAccountResponse, []*v2.PlaintextData, annotations.Annotations, error) {
+	ur, err := userResource(user, parentForExistingUser(user, in))
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -227,14 +251,13 @@ func (u *userResourceType) CreateAccount(
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	parent := parentForScope(in.scopeType, in.scopeID)
 
 	existing, err := u.client.FindUserByEmail(ctx, in.email)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("baton-sentinel-one: failed to look up user by email: %w", err)
 	}
 	if existing != nil {
-		return u.alreadyExists(existing, parent)
+		return u.alreadyExists(existing, in)
 	}
 
 	created, err := u.client.CreateUser(ctx, sentinelone.CreateUserRequest{
@@ -246,7 +269,7 @@ func (u *userResourceType) CreateAccount(
 	if err != nil {
 		if status.Code(err) == codes.AlreadyExists {
 			if existing, lookupErr := u.client.FindUserByEmail(ctx, in.email); lookupErr == nil && existing != nil {
-				return u.alreadyExists(existing, parent)
+				return u.alreadyExists(existing, in)
 			}
 		}
 		return nil, nil, nil, fmt.Errorf("baton-sentinel-one: failed to create user: %w", err)
@@ -263,7 +286,7 @@ func (u *userResourceType) CreateAccount(
 		}
 	}
 
-	ur, err := userResource(created, parent)
+	ur, err := userResource(created, parentForScope(in.scopeType, in.scopeID))
 	if err != nil {
 		return nil, nil, nil, err
 	}

@@ -22,6 +22,8 @@ type testServer struct {
 	posts        []sentinelone.CreateUserRequest
 	deletes      []string
 	nextID       string
+	// emailLookupMisses makes that many email lookups return no users, to reach the 409 path.
+	emailLookupMisses int
 }
 
 func newTestServer(t *testing.T) (*testServer, *sentinelone.Client) {
@@ -55,6 +57,11 @@ func (f *testServer) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case path == "users" && r.Method == http.MethodGet:
 		var out []sentinelone.User
+		if q.Get("email") != "" && f.emailLookupMisses > 0 {
+			f.emailLookupMisses--
+			writeJSON(w, http.StatusOK, map[string]interface{}{"data": out, "pagination": empty})
+			return
+		}
 		for _, u := range f.sortedUsers() {
 			if v := q.Get("email"); v != "" && !strings.Contains(strings.ToLower(u.Email), strings.ToLower(v)) {
 				continue
