@@ -1,0 +1,412 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "SentinelOne Management API (baton-sentinel-one surface)",
+    "version": "2.1",
+    "description": "Only the endpoints and fields baton-sentinel-one calls. The official Swagger is login-gated at https://<console>/api-doc. GET list endpoints are confirmed by the connector running in production. Single-user GET and all write endpoints exist per the v2.1 Postman collection, but their request and response bodies are UNVERIFIED (see x-unverified on each operation)."
+  },
+  "servers": [
+    {
+      "url": "https://{console}/web/api/v2.1",
+      "variables": {
+        "console": {
+          "default": "example.sentinelone.net"
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "ApiToken": []
+    }
+  ],
+  "paths": {
+    "/accounts": {
+      "get": {
+        "operationId": "getAccounts",
+        "summary": "List accounts",
+        "parameters": [
+          { "$ref": "#/components/parameters/cursor" },
+          { "$ref": "#/components/parameters/limit" },
+          { "$ref": "#/components/parameters/skipCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Accounts page. Errors may also be returned with HTTP 200 in `errors`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Account" } },
+                    "pagination": { "$ref": "#/components/schemas/Pagination" },
+                    "errors": { "$ref": "#/components/schemas/Errors" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sites": {
+      "get": {
+        "operationId": "getSites",
+        "summary": "List sites",
+        "parameters": [
+          { "$ref": "#/components/parameters/accountIds" },
+          { "$ref": "#/components/parameters/cursor" },
+          { "$ref": "#/components/parameters/limit" },
+          { "$ref": "#/components/parameters/skipCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sites page. Sites are nested under data.sites.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "sites": { "type": "array", "items": { "$ref": "#/components/schemas/Site" } }
+                      }
+                    },
+                    "pagination": { "$ref": "#/components/schemas/Pagination" },
+                    "errors": { "$ref": "#/components/schemas/Errors" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users": {
+      "get": {
+        "operationId": "getUsers",
+        "summary": "List console users",
+        "description": "The email filter is used for the account-creation duplicate check; it is not confirmed to be an exact match, so the connector compares emails locally.",
+        "parameters": [
+          { "$ref": "#/components/parameters/accountIds" },
+          { "$ref": "#/components/parameters/siteIds" },
+          { "$ref": "#/components/parameters/roleIds" },
+          { "name": "email", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "$ref": "#/components/parameters/cursor" },
+          { "$ref": "#/components/parameters/limit" },
+          { "$ref": "#/components/parameters/skipCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Users page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/User" } },
+                    "pagination": { "$ref": "#/components/schemas/Pagination" },
+                    "errors": { "$ref": "#/components/schemas/Errors" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createUser",
+        "summary": "Create a console user",
+        "x-unverified": "Phase 0 Q1: the data wrapper, the scope + scopeRoles fields, the invite-email behaviour and the response body are not confirmed. Phase 0 Q6: duplicate-email error code is assumed to be HTTP 409.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "object",
+                    "properties": {
+                      "email": { "type": "string" },
+                      "fullName": { "type": "string" },
+                      "scope": { "type": "string", "enum": ["account", "site"] },
+                      "scopeRoles": { "type": "array", "items": { "$ref": "#/components/schemas/ScopeRoleAssignment" } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created user. If data.id is missing, the connector looks the user up by email.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/User" },
+                    "errors": { "$ref": "#/components/schemas/Errors" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{user_id}": {
+      "parameters": [
+        { "name": "user_id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[0-9]+$" } }
+      ],
+      "get": {
+        "operationId": "getUser",
+        "summary": "Get a console user",
+        "x-unverified": "Phase 0 Q1: the {data: User} response envelope is assumed. Phase 0 Q9: 404 may mean outside the token's scope rather than deleted.",
+        "responses": {
+          "200": {
+            "description": "The user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/User" },
+                    "errors": { "$ref": "#/components/schemas/Errors" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateUser",
+        "summary": "Update a console user's role assignments",
+        "x-unverified": "Phase 0 Q1: data wrapper. Phase 0 Q3: scopeRoles is assumed to replace the whole list. Phase 0 Q4: one role per scope instance. Phase 0 Q5: an empty list is never sent.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "object",
+                    "properties": {
+                      "scopeRoles": { "type": "array", "items": { "$ref": "#/components/schemas/ScopeRoleAssignment" } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated. Only `errors` is read from the body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "errors": { "$ref": "#/components/schemas/Errors" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteUser",
+        "summary": "Delete a console user",
+        "x-unverified": "Phase 0 Q8: behaviour for SSO/SCIM-sourced users. Phase 0 Q9: 404 semantics.",
+        "responses": {
+          "200": {
+            "description": "Deleted. Only `errors` is read from the body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "errors": { "$ref": "#/components/schemas/Errors" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/service-users": {
+      "get": {
+        "operationId": "getServiceUsers",
+        "summary": "List service users",
+        "parameters": [
+          { "$ref": "#/components/parameters/accountIds" },
+          { "$ref": "#/components/parameters/siteIds" },
+          { "$ref": "#/components/parameters/roleIds" },
+          { "$ref": "#/components/parameters/cursor" },
+          { "$ref": "#/components/parameters/limit" },
+          { "$ref": "#/components/parameters/skipCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Service users page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/ServiceUser" } },
+                    "pagination": { "$ref": "#/components/schemas/Pagination" },
+                    "errors": { "$ref": "#/components/schemas/Errors" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rbac/roles": {
+      "get": {
+        "operationId": "getRoles",
+        "summary": "List roles",
+        "description": "Not confirmed to return custom roles (Phase 0 Q7); the connector also discovers roles from users' scopeRoles.",
+        "parameters": [
+          { "$ref": "#/components/parameters/cursor" },
+          { "$ref": "#/components/parameters/limit" },
+          { "$ref": "#/components/parameters/skipCount" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Roles page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Role" } },
+                    "pagination": { "$ref": "#/components/schemas/Pagination" },
+                    "errors": { "$ref": "#/components/schemas/Errors" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ApiToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "description": "Sent as `ApiToken <token>`."
+      }
+    },
+    "parameters": {
+      "cursor": { "name": "cursor", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Value of pagination.nextCursor from the previous page; pagination ends when it is empty." },
+      "limit": { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "maximum": 1000 } },
+      "skipCount": { "name": "skipCount", "in": "query", "required": false, "schema": { "type": "boolean", "default": true }, "description": "Always sent as true by the connector." },
+      "accountIds": { "name": "accountIds", "in": "query", "required": false, "schema": { "type": "string" } },
+      "siteIds": { "name": "siteIds", "in": "query", "required": false, "schema": { "type": "string" } },
+      "roleIds": { "name": "roleIds", "in": "query", "required": false, "schema": { "type": "string" } }
+    },
+    "schemas": {
+      "Pagination": {
+        "type": "object",
+        "properties": {
+          "totalItems": { "type": "integer" },
+          "nextCursor": { "type": "string", "nullable": true }
+        }
+      },
+      "Errors": {
+        "type": "array",
+        "description": "Error code encodes the HTTP status in its leading digits (e.g. 4010010 = 401).",
+        "items": {
+          "type": "object",
+          "properties": {
+            "code": { "type": "integer" },
+            "detail": { "type": "string" },
+            "title": { "type": "string" }
+          }
+        }
+      },
+      "Account": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "accountType": { "type": "string" },
+          "isDefault": { "type": "boolean" }
+        }
+      },
+      "Site": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "siteType": { "type": "string" },
+          "accountId": { "type": "string" }
+        }
+      },
+      "ScopeRole": {
+        "type": "object",
+        "description": "A role held on one scope instance. id is the account or site ID.",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "roleId": { "type": "string" },
+          "roleName": { "type": "string" },
+          "accountName": { "type": "string" },
+          "siteName": { "type": "string", "description": "UNVERIFIED (Phase 0 Q4): assumed present only on site-level entries." }
+        }
+      },
+      "ScopeRoleAssignment": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "roleId": { "type": "string" }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "email": { "type": "string" },
+          "fullName": { "type": "string" },
+          "scope": { "type": "string", "description": "Observed values: account, site, tenant." },
+          "scopeRoles": { "type": "array", "items": { "$ref": "#/components/schemas/ScopeRole" } },
+          "isActive": { "type": "boolean", "description": "UNVERIFIED (Phase 0 Q2)." },
+          "source": { "type": "string", "description": "UNVERIFIED (Phase 0 Q8)." }
+        }
+      },
+      "ServiceUser": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "scope": { "type": "string" },
+          "scopeRoles": { "type": "array", "items": { "$ref": "#/components/schemas/ScopeRole" } }
+        }
+      },
+      "Role": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" }
+        }
+      }
+    }
+  }
+}

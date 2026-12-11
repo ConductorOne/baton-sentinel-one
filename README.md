@@ -48,6 +48,13 @@ baton resources
 - Sites
 - Roles
 
+It also supports account provisioning:
+
+- Create console users (SentinelOne sends an invitation email). Each new user needs an email, a full name, a scope type (`account` or `site`), the account or site ID, and the ID of the user's first role on it.
+- Delete console users
+
+To provision, the API token must belong to a user with the Admin role at the highest scope you want to manage.
+
 # Contributing, Support and Issues
 
 We started Baton because we were tired of taking screenshots and manually building spreadsheets. We welcome contributions, and ideas, no matter how small -- our goal is to make identity and permissions sprawl less painful for everyone. If you have questions, problems, or ideas: Please open a Github Issue!

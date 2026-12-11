@@ -2,16 +2,35 @@ package connector
 
 import (
 	"context"
+	"fmt"
+	"strconv"
+	"strings"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/pagination"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
+	"github.com/conductorone/baton-sdk/pkg/uhttp"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/conductorone/baton-sentinel-one/pkg/sentinelone"
 )
 
-var _ connectorbuilder.ResourceSyncer = (*userResourceType)(nil)
+var (
+	_ connectorbuilder.ResourceSyncer           = (*userResourceType)(nil)
+	_ connectorbuilder.AccountManagerLimited    = (*userResourceType)(nil)
+	_ connectorbuilder.ResourceDeleterV2Limited = (*userResourceType)(nil)
+)
+
+const (
+	accountFieldEmail     = "email"
+	accountFieldFullName  = "full_name"
+	accountFieldScopeType = "scope_type"
+	accountFieldScopeID   = "scope_id"
+	accountFieldRoleID    = "role_id"
+)
 
 type userResourceType struct {
 	resourceType *v2.ResourceType
@@ -33,6 +52,12 @@ func userResource(user *sentinelone.User, parentResourceID *v2.ResourceId) (*v2.
 		"user_id":    user.ID,
 	}
 
+	// isActive is not confirmed to exist (Phase 0 Q2); without it users stay enabled as before.
+	userStatus := v2.Status_RESOURCE_STATUS_ENABLED
+	if user.IsActive != nil && !*user.IsActive {
+		userStatus = v2.Status_RESOURCE_STATUS_DISABLED
+	}
+
 	userTraitOptions := []rs.UserTraitOption{
 		rs.WithEmail(user.Email, true),
 	}
@@ -43,8 +68,9 @@ func userResource(user *sentinelone.User, parentResourceID *v2.ResourceId) (*v2.
 		user.ID,
 		userTraitOptions,
 		rs.WithResourceProfile(profile),
-		rs.WithResourceStatus(v2.Status_RESOURCE_STATUS_ENABLED, ""),
+		rs.WithResourceStatus(userStatus, ""),
 		rs.WithParentResourceID(parentResourceID),
+		rs.WithExternalID(&v2.ExternalId{Id: user.ID}),
 	)
 	if err != nil {
 		return nil, err
@@ -53,19 +79,20 @@ func userResource(user *sentinelone.User, parentResourceID *v2.ResourceId) (*v2.
 	return ret, nil
 }
 
+// List emits account-scoped users under each account they belong to, and every other user
+// (tenant- and site-scoped) once at the top level, so no user is dropped or repeated per account.
 func (u *userResourceType) List(ctx context.Context, parentId *v2.ResourceId, pToken *pagination.Token) ([]*v2.Resource, string, annotations.Annotations, error) {
-	if parentId == nil {
-		return nil, "", nil, nil
-	}
-
 	bag, page, err := parsePageToken(pToken.Token, &v2.ResourceId{ResourceType: resourceTypeUser.Id})
 	if err != nil {
 		return nil, "", nil, err
 	}
 
-	users, nextCursor, err := u.client.GetUsers(ctx, sentinelone.ParamsMap{
-		cursor: page,
-	})
+	params := sentinelone.ParamsMap{cursor: page}
+	if parentId != nil {
+		params[accountsFilter] = parentId.Resource
+	}
+
+	users, nextCursor, err := u.client.GetUsers(ctx, params)
 	if err != nil {
 		return nil, "", nil, err
 	}
@@ -77,6 +104,9 @@ func (u *userResourceType) List(ctx context.Context, parentId *v2.ResourceId, pT
 
 	var rv []*v2.Resource
 	for _, user := range users {
+		if !belongsToListParent(user.Scope, parentId) {
+			continue
+		}
 		userCopy := user
 		ur, err := userResource(&userCopy, parentId)
 		if err != nil {
@@ -88,12 +118,202 @@ func (u *userResourceType) List(ctx context.Context, parentId *v2.ResourceId, pT
 	return rv, pageToken, nil, nil
 }
 
+// belongsToListParent reports whether a principal with this scope is listed under the given parent:
+// account-scoped principals under their accounts, all others at the top level.
+func belongsToListParent(scope string, parentID *v2.ResourceId) bool {
+	if parentID == nil {
+		return scope != resourceTypeAccount.Id
+	}
+	return scope == resourceTypeAccount.Id
+}
+
 func (u *userResourceType) Entitlements(_ context.Context, _ *v2.Resource, _ *pagination.Token) ([]*v2.Entitlement, string, annotations.Annotations, error) {
 	return nil, "", nil, nil
 }
 
 func (u *userResourceType) Grants(_ context.Context, _ *v2.Resource, _ *pagination.Token) ([]*v2.Grant, string, annotations.Annotations, error) {
 	return nil, "", nil, nil
+}
+
+func (u *userResourceType) CreateAccountCapabilityDetails(_ context.Context) (*v2.CredentialDetailsAccountProvisioning, annotations.Annotations, error) {
+	return v2.CredentialDetailsAccountProvisioning_builder{
+		SupportedCredentialOptions: []v2.CapabilityDetailCredentialOption{
+			v2.CapabilityDetailCredentialOption_CAPABILITY_DETAIL_CREDENTIAL_OPTION_NO_PASSWORD,
+		},
+		PreferredCredentialOption: v2.CapabilityDetailCredentialOption_CAPABILITY_DETAIL_CREDENTIAL_OPTION_NO_PASSWORD,
+	}.Build(), nil, nil
+}
+
+type newAccountInput struct {
+	email     string
+	fullName  string
+	scopeType string
+	scopeID   string
+	roleID    string
+}
+
+func parseNewAccountInput(accountInfo *v2.AccountInfo) (*newAccountInput, error) {
+	profile := accountInfo.GetProfile().AsMap()
+	field := func(name string) string {
+		v, _ := profile[name].(string)
+		return strings.TrimSpace(v)
+	}
+
+	in := &newAccountInput{
+		email:     field(accountFieldEmail),
+		fullName:  field(accountFieldFullName),
+		scopeType: strings.ToLower(field(accountFieldScopeType)),
+		scopeID:   field(accountFieldScopeID),
+		roleID:    field(accountFieldRoleID),
+	}
+	if in.email == "" {
+		for _, e := range accountInfo.GetEmails() {
+			if in.email == "" || e.GetIsPrimary() {
+				in.email = strings.TrimSpace(e.GetAddress())
+			}
+		}
+	}
+
+	var errs []error
+	if in.email == "" {
+		errs = append(errs, fmt.Errorf("%s is required", accountFieldEmail))
+	}
+	if in.fullName == "" {
+		errs = append(errs, fmt.Errorf("%s is required", accountFieldFullName))
+	}
+	if in.scopeType != resourceTypeAccount.Id && in.scopeType != resourceTypeSite.Id {
+		errs = append(errs, fmt.Errorf("%s must be %q or %q", accountFieldScopeType, resourceTypeAccount.Id, resourceTypeSite.Id))
+	}
+	if _, err := strconv.ParseUint(in.scopeID, 10, 64); err != nil {
+		errs = append(errs, fmt.Errorf("%s must be a numeric account or site ID", accountFieldScopeID))
+	}
+	if _, err := strconv.ParseUint(in.roleID, 10, 64); err != nil {
+		errs = append(errs, fmt.Errorf("%s must be a numeric role ID", accountFieldRoleID))
+	}
+	if len(errs) > 0 {
+		return nil, uhttp.WrapErrors(codes.InvalidArgument, "baton-sentinel-one: invalid account details", errs...)
+	}
+
+	return in, nil
+}
+
+// parentForScope returns the parent List emits a newly created user under.
+func parentForScope(scopeType, scopeID string) *v2.ResourceId {
+	if scopeType != resourceTypeAccount.Id {
+		return nil
+	}
+	return &v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: scopeID}
+}
+
+// parentForExistingUser returns the parent List emits an existing user under, preferring the
+// requested account when the user belongs to it.
+func parentForExistingUser(user *sentinelone.User, in *newAccountInput) *v2.ResourceId {
+	if user.Scope != resourceTypeAccount.Id {
+		return nil
+	}
+	accountID := ""
+	for _, sr := range user.ScopeRoles {
+		if in.scopeType == resourceTypeAccount.Id && sr.ID == in.scopeID {
+			accountID = sr.ID
+			break
+		}
+		if accountID == "" {
+			accountID = sr.ID
+		}
+	}
+	if accountID == "" {
+		return nil
+	}
+	return &v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: accountID}
+}
+
+// alreadyExists links the existing user as is: the requested scope and role are not applied,
+// roles are managed through their own grants.
+func (u *userResourceType) alreadyExists(user *sentinelone.User, in *newAccountInput) (connectorbuilder.CreateAccountResponse, []*v2.PlaintextData, annotations.Annotations, error) {
+	ur, err := userResource(user, parentForExistingUser(user, in))
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return v2.CreateAccountResponse_AlreadyExistsResult_builder{
+		Resource:              ur,
+		IsCreateAccountResult: true,
+	}.Build(), nil, nil, nil
+}
+
+// CreateAccount creates a console user holding one role on one account or site.
+// SentinelOne sends the new user an invitation email to set up their login.
+func (u *userResourceType) CreateAccount(
+	ctx context.Context,
+	accountInfo *v2.AccountInfo,
+	_ *v2.LocalCredentialOptions,
+) (connectorbuilder.CreateAccountResponse, []*v2.PlaintextData, annotations.Annotations, error) {
+	in, err := parseNewAccountInput(accountInfo)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+
+	existing, err := u.client.FindUserByEmail(ctx, in.email)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("baton-sentinel-one: failed to look up user by email: %w", err)
+	}
+	if existing != nil {
+		return u.alreadyExists(existing, in)
+	}
+
+	created, err := u.client.CreateUser(ctx, sentinelone.CreateUserRequest{
+		Email:      in.email,
+		FullName:   in.fullName,
+		Scope:      in.scopeType,
+		ScopeRoles: []sentinelone.ScopeRoleAssignment{{ID: in.scopeID, RoleID: in.roleID}},
+	})
+	if err != nil {
+		if status.Code(err) == codes.AlreadyExists {
+			if existing, lookupErr := u.client.FindUserByEmail(ctx, in.email); lookupErr == nil && existing != nil {
+				return u.alreadyExists(existing, in)
+			}
+		}
+		return nil, nil, nil, fmt.Errorf("baton-sentinel-one: failed to create user: %w", err)
+	}
+
+	// The create response body is not confirmed (Phase 0 Q1), so fall back to a lookup by email.
+	if created == nil || created.ID == "" {
+		created, err = u.client.FindUserByEmail(ctx, in.email)
+		if err != nil {
+			return nil, nil, nil, fmt.Errorf("baton-sentinel-one: failed to look up created user: %w", err)
+		}
+		if created == nil {
+			return nil, nil, nil, fmt.Errorf("baton-sentinel-one: created user %s was not found", in.email)
+		}
+	}
+
+	ur, err := userResource(created, parentForScope(in.scopeType, in.scopeID))
+	if err != nil {
+		return nil, nil, nil, err
+	}
+
+	return v2.CreateAccountResponse_SuccessResult_builder{
+		Resource:              ur,
+		IsCreateAccountResult: true,
+	}.Build(), nil, nil, nil
+}
+
+// Delete removes the console user. A 404 is returned as an error: it is not confirmed to mean
+// the user is gone rather than outside the token's scope (Phase 0 Q9).
+func (u *userResourceType) Delete(ctx context.Context, resourceId *v2.ResourceId, _ *v2.ResourceId) (annotations.Annotations, error) {
+	if resourceId.GetResourceType() != resourceTypeUser.Id {
+		return nil, uhttp.WrapErrors(codes.InvalidArgument,
+			fmt.Sprintf("baton-sentinel-one: cannot delete resource type %q", resourceId.GetResourceType()))
+	}
+	userID := resourceId.GetResource()
+	if _, err := strconv.ParseUint(userID, 10, 64); err != nil {
+		return nil, uhttp.WrapErrors(codes.InvalidArgument, fmt.Sprintf("baton-sentinel-one: invalid user ID %q", userID), err)
+	}
+
+	if err := u.client.DeleteUser(ctx, userID); err != nil {
+		return nil, fmt.Errorf("baton-sentinel-one: failed to delete user %s: %w", userID, err)
+	}
+
+	return nil, nil
 }
 
 func userBuilder(client *sentinelone.Client) *userResourceType {

@@ -1,18 +1,42 @@
 ---
 title: Set up a SentinelOne connector
 og:title: Set up a SentinelOne connector - C1 docs
-og:description: "C1 provides identity governance for SentinelOne. Integrate your SentinelOne instance with C1 for unified visibility and governance over user access."
-description: "C1 provides identity governance for SentinelOne. Integrate your SentinelOne instance with C1 for unified visibility and governance over user access."
+og:description: "C1 provides identity governance and just-in-time provisioning for SentinelOne. Integrate your SentinelOne instance with C1 to run user access reviews (UARs), enable just-in-time access requests, and automatically provision and deprovision accounts."
+description: "C1 provides identity governance and just-in-time provisioning for SentinelOne. Integrate your SentinelOne instance with C1 to run user access reviews (UARs), enable just-in-time access requests, and automatically provision and deprovision accounts."
 sidebarTitle: SentinelOne
 ---
 
 ## Capabilities
 
-| Resource     | Sync | Provision |
+| Resource | Sync | Provision |
 | :--- | :--- | :--- |
-| Accounts     | <Icon icon="square-check" iconType="solid"  color="#c937ae"/>   |           |       
-| Roles     | <Icon icon="square-check" iconType="solid"  color="#c937ae"/>    |  |
-| Sites     | <Icon icon="square-check" iconType="solid"  color="#c937ae"/>    |   |
+| Accounts | <Icon icon="square-check" iconType="solid" color="#c937ae"/> | |
+| Users | <Icon icon="square-check" iconType="solid" color="#c937ae"/> | <Icon icon="square-check" iconType="solid" color="#c937ae"/> |
+| Service users | <Icon icon="square-check" iconType="solid" color="#c937ae"/> | |
+| Roles | <Icon icon="square-check" iconType="solid" color="#c937ae"/> | |
+| Sites | <Icon icon="square-check" iconType="solid" color="#c937ae"/> | |
+
+**Additional functionality:**
+The SentinelOne connector supports [automatic account provisioning](/product/admin/account-provisioning) and deprovisioning of console users.
+
+**Notes:**
+- In this table, **Accounts** are SentinelOne accounts (the containers that hold sites). People who sign in to the SentinelOne console are listed as **Users**.
+- Users who only have access at the account level appear under each SentinelOne account they belong to. Users with site-level or global access appear once, without a parent account.
+- Disabling a user is not supported. To remove someone's access, delete the user.
+
+### Account provisioning
+
+When C1 creates a SentinelOne user, SentinelOne emails the new user an invitation to set up their sign-in. Every new user needs a first role, so the account creation form asks for:
+
+- **Email**: the user's email address. If a user with this email already exists, C1 links to that user instead of creating a new one. The existing user keeps their current access: the scope and role below are not added to them. To change an existing user's roles, update them in the SentinelOne management console.
+- **Full name**: the user's full name.
+- **Scope type**: `account` or `site`, depending on where the first role applies.
+- **Account or site ID**: the ID of the SentinelOne account or site.
+- **Role ID**: the ID of the role the user holds there.
+
+You can find account, site, and role IDs in the SentinelOne management console, or on the matching resources in C1 after a sync.
+
+When C1 deprovisions a user, the user is deleted from SentinelOne.
 
 ## Gather SentinelOne credentials 
 
@@ -21,6 +45,11 @@ Configuring the connector requires you to pass in credentials generated in Senti
 <Warning>
 A user with access to the SentinelOne management console must perform this task.
 </Warning>
+
+The API token has the same role and access level as the SentinelOne user who creates it.
+
+- **Sync only:** the user needs a role that can view users, accounts, sites, and roles at every level you want to see in C1.
+- **Account provisioning:** the user needs the **Admin** role at the highest level you want C1 to manage. For example, a token created by a site Admin can't create or delete account-level users.
 
 ### Generate a SentinelOne API token
 
