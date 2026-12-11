@@ -12,6 +12,7 @@ import (
 	grant "github.com/conductorone/baton-sdk/pkg/types/grant"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"github.com/conductorone/baton-sentinel-one/pkg/sentinelone"
+	"google.golang.org/protobuf/proto"
 )
 
 var _ connectorbuilder.ResourceSyncer = (*accountResourceType)(nil)
@@ -21,6 +22,7 @@ const accountMembership = "member"
 type accountResourceType struct {
 	resourceType *v2.ResourceType
 	client       *sentinelone.Client
+	useRBAC      bool
 }
 
 func (a *accountResourceType) ResourceType(_ context.Context) *v2.ResourceType {
@@ -28,16 +30,21 @@ func (a *accountResourceType) ResourceType(_ context.Context) *v2.ResourceType {
 }
 
 // Create a new connector resource for a SentinelOne account.
-func accountResource(account *sentinelone.Account) (*v2.Resource, error) {
+func accountResource(account *sentinelone.Account, useRBAC bool) (*v2.Resource, error) {
+	childTypes := []proto.Message{
+		&v2.ChildResourceType{ResourceTypeId: resourceTypeUser.Id},
+		&v2.ChildResourceType{ResourceTypeId: resourceTypeServiceUser.Id},
+		&v2.ChildResourceType{ResourceTypeId: resourceTypeSite.Id},
+	}
+	if useRBAC {
+		childTypes = append(childTypes, &v2.ChildResourceType{ResourceTypeId: resourceTypeRoleAssignment.Id})
+	}
+
 	ret, err := rs.NewResource(
 		account.Name,
 		resourceTypeAccount,
 		account.ID,
-		rs.WithAnnotation(
-			&v2.ChildResourceType{ResourceTypeId: resourceTypeUser.Id},
-			&v2.ChildResourceType{ResourceTypeId: resourceTypeServiceUser.Id},
-			&v2.ChildResourceType{ResourceTypeId: resourceTypeSite.Id},
-		),
+		rs.WithAnnotation(childTypes...),
 	)
 	if err != nil {
 		return nil, err
@@ -67,7 +74,7 @@ func (a *accountResourceType) List(ctx context.Context, _ *v2.ResourceId, pToken
 	var rv []*v2.Resource
 	for _, account := range accounts {
 		accountCopy := account
-		ur, err := accountResource(&accountCopy)
+		ur, err := accountResource(&accountCopy, a.useRBAC)
 		if err != nil {
 			return nil, "", nil, err
 		}
@@ -178,7 +185,7 @@ func (a *accountResourceType) Grants(ctx context.Context, resource *v2.Resource,
 
 		for _, accountSite := range accountSites {
 			accountSiteCopy := accountSite
-			sr, err := siteResource(&accountSiteCopy, resource.Id)
+			sr, err := siteResource(&accountSiteCopy, resource.Id, false)
 			if err != nil {
 				return nil, "", nil, fmt.Errorf("error creating site resource for account %s: %w", resource.Id.Resource, err)
 			}
@@ -196,9 +203,10 @@ func (a *accountResourceType) Grants(ctx context.Context, resource *v2.Resource,
 	return rv, pageToken, nil, nil
 }
 
-func accountBuilder(client *sentinelone.Client) *accountResourceType {
+func accountBuilder(client *sentinelone.Client, useRBAC bool) *accountResourceType {
 	return &accountResourceType{
 		resourceType: resourceTypeAccount,
 		client:       client,
+		useRBAC:      useRBAC,
 	}
 }

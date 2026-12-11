@@ -17,6 +17,24 @@
         "displayName": "Role",
         "traits": [
           "TRAIT_ROLE"
+        ],
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+          }
+        ]
+      },
+      "capabilities": [
+        "CAPABILITY_SYNC"
+      ],
+      "permissions": {}
+    },
+    {
+      "resourceType": {
+        "id": "role_assignment",
+        "displayName": "Role Assignment",
+        "traits": [
+          "TRAIT_SCOPE_BINDING"
         ]
       },
       "capabilities": [

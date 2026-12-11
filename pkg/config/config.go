@@ -28,6 +28,17 @@ var (
 		field.WithHidden(true),
 		field.WithExportTarget(field.ExportTargetCLIOnly),
 	)
+
+	// The suggested value only pre-fills new connectors in the UI; existing configs without the key stay false.
+	UseRBACField = field.BoolField(
+		"use-rbac",
+		field.WithDisplayName("Use RBAC role assignments"),
+		field.WithDescription("Sync role assignments as scope-binding resources (role on account/site) instead of role-level grants. "+
+			"Enables role-on-scope requests and reviews in ConductorOne. "+
+			"When enabled, the legacy 'account/site/tenant scope' role entitlements are no longer synced and their grant history ends."),
+		field.WithDefaultValue(false),
+		field.WithSuggestedValue(true),
+	)
 )
 
 //go:generate go run ./gen
@@ -36,6 +47,7 @@ var Config = field.NewConfiguration(
 		APIToken,
 		ManagementConsoleURL,
 		BaseURLField,
+		UseRBACField,
 	},
 	field.WithConnectorDisplayName("SentinelOne"),
 	field.WithHelpUrl("/docs/baton/sentinelone"),

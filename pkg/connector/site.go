@@ -19,6 +19,7 @@ var _ connectorbuilder.ResourceSyncer = (*siteResourceType)(nil)
 type siteResourceType struct {
 	resourceType *v2.ResourceType
 	client       *sentinelone.Client
+	useRBAC      bool
 }
 
 func (s *siteResourceType) ResourceType(_ context.Context) *v2.ResourceType {
@@ -28,12 +29,17 @@ func (s *siteResourceType) ResourceType(_ context.Context) *v2.ResourceType {
 const siteMembership = "member"
 
 // Create a new connector resource for an SentinelOne site.
-func siteResource(site *sentinelone.Site, parentResourceID *v2.ResourceId) (*v2.Resource, error) {
+func siteResource(site *sentinelone.Site, parentResourceID *v2.ResourceId, useRBAC bool) (*v2.Resource, error) {
+	opts := []rs.ResourceOption{rs.WithParentResourceID(parentResourceID)}
+	if useRBAC {
+		opts = append(opts, rs.WithAnnotation(&v2.ChildResourceType{ResourceTypeId: resourceTypeRoleAssignment.Id}))
+	}
+
 	resource, err := rs.NewResource(
 		site.Name,
 		resourceTypeSite,
 		site.ID,
-		rs.WithParentResourceID(parentResourceID),
+		opts...,
 	)
 	if err != nil {
 		return nil, err
@@ -53,7 +59,8 @@ func (s *siteResourceType) List(ctx context.Context, parentId *v2.ResourceId, pT
 	}
 
 	sites, nextCursor, err := s.client.GetSites(ctx, sentinelone.ParamsMap{
-		cursor: page,
+		accountsFilter: parentId.Resource,
+		cursor:         page,
 	})
 	if err != nil {
 		return nil, "", nil, fmt.Errorf("failed to list sites: %w", err)
@@ -67,7 +74,7 @@ func (s *siteResourceType) List(ctx context.Context, parentId *v2.ResourceId, pT
 	var rv []*v2.Resource
 	for _, site := range sites {
 		siteCopy := site
-		sr, err := siteResource(&siteCopy, parentId)
+		sr, err := siteResource(&siteCopy, parentId, s.useRBAC)
 
 		if err != nil {
 			return nil, "", nil, err
@@ -176,9 +183,10 @@ func (s *siteResourceType) Grants(ctx context.Context, resource *v2.Resource, pT
 	return rv, pageToken, nil, nil
 }
 
-func siteBuilder(client *sentinelone.Client) *siteResourceType {
+func siteBuilder(client *sentinelone.Client, useRBAC bool) *siteResourceType {
 	return &siteResourceType{
 		resourceType: resourceTypeSite,
 		client:       client,
+		useRBAC:      useRBAC,
 	}
 }

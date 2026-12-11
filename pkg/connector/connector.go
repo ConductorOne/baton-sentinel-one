@@ -10,6 +10,7 @@ import (
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/uhttp"
 	"github.com/grpc-ecosystem/go-grpc-middleware/logging/zap/ctxzap"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/conductorone/baton-sentinel-one/pkg/sentinelone"
 )
@@ -17,7 +18,8 @@ import (
 const limitKey = "limit"
 
 type SentinelOne struct {
-	client *sentinelone.Client
+	client  *sentinelone.Client
+	useRBAC bool
 }
 
 var (
@@ -52,16 +54,39 @@ var (
 		Id:          "site",
 		DisplayName: "Site",
 	}
+	resourceTypeRoleAssignment = &v2.ResourceType{
+		Id:          "role_assignment",
+		DisplayName: "Role Assignment",
+		Traits: []v2.ResourceType_Trait{
+			v2.ResourceType_TRAIT_SCOPE_BINDING,
+		},
+	}
 )
 
+// roleResourceTypeFor returns the role type; in RBAC mode role access is modeled by role_assignment bindings instead.
+func roleResourceTypeFor(useRBAC bool) *v2.ResourceType {
+	if !useRBAC {
+		return resourceTypeRole
+	}
+	rt := proto.Clone(resourceTypeRole).(*v2.ResourceType)
+	annos := annotations.Annotations(rt.Annotations)
+	annos.Update(&v2.SkipEntitlementsAndGrants{})
+	rt.Annotations = annos
+	return rt
+}
+
 func (s *SentinelOne) ResourceSyncers(ctx context.Context) []connectorbuilder.ResourceSyncer {
-	return []connectorbuilder.ResourceSyncer{
-		accountBuilder(s.client),
+	syncers := []connectorbuilder.ResourceSyncer{
+		accountBuilder(s.client, s.useRBAC),
 		userBuilder(s.client),
 		serviceUserBuilder(s.client),
-		roleBuilder(s.client),
-		siteBuilder(s.client),
+		roleBuilder(s.client, s.useRBAC),
+		siteBuilder(s.client, s.useRBAC),
 	}
+	if s.useRBAC {
+		syncers = append(syncers, roleAssignmentBuilder(s.client))
+	}
+	return syncers
 }
 
 func (s *SentinelOne) Metadata(ctx context.Context) (*v2.ConnectorMetadata, error) {
@@ -111,8 +136,13 @@ func (s *SentinelOne) Validate(ctx context.Context) (annotations.Annotations, er
 	return nil, nil
 }
 
+// NewForCapabilities returns a connector with every optional resource type enabled, used only to export capabilities.
+func NewForCapabilities() *SentinelOne {
+	return &SentinelOne{useRBAC: true}
+}
+
 // New returns the SentinelOne connector.
-func New(ctx context.Context, baseUrl, token string) (*SentinelOne, error) {
+func New(ctx context.Context, baseUrl, token string, useRBAC bool) (*SentinelOne, error) {
 	httpClient, err := uhttp.NewClient(ctx, uhttp.WithLogger(true, ctxzap.Extract(ctx)))
 	if err != nil {
 		return nil, err
@@ -127,6 +157,7 @@ func New(ctx context.Context, baseUrl, token string) (*SentinelOne, error) {
 	client := sentinelone.NewClient(httpClient, clientUrl.String(), token)
 
 	return &SentinelOne{
-		client: client,
+		client:  client,
+		useRBAC: useRBAC,
 	}, nil
 }
