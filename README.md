@@ -1,7 +1,7 @@
 # `baton-sentinel-one` [![Go Reference](https://pkg.go.dev/badge/github.com/conductorone/baton-sentinel-one.svg)](https://pkg.go.dev/github.com/conductorone/baton-sentinel-one) ![verify](https://github.com/conductorone/baton-sentinel-one/actions/workflows/verify.yaml/badge.svg)
 
 `baton-sentinel-one` is a connector for SentinelOne built using the [Baton SDK](https://github.com/conductorone/baton-sdk). It communicates with the SentinelOne API to sync data about users, service users, sites, roles and accounts.
-Check out [Baton](https://github.com/conductorone/baton) to learn more about the project in general.
+Check out [Baton](https://github.com/conductorone/baton-sdk) to learn more about the project in general.
 
 # Getting Started
 
@@ -26,13 +26,12 @@ baton resources
 
 ```
 docker run --rm -v $(pwd):/out -e BATON_API_TOKEN=sentinelOneApiToken BATON_MANAGEMENT_CONSOLE_URL=https://your-management-url.net public.ecr.aws/conductorone/baton-sentinel-one:latest -f "/out/sync.c1z"
-docker run --rm -v $(pwd):/out ghcr.io/conductorone/baton:latest -f "/out/sync.c1z" resources
 ```
 
 ## source
 
 ```
-go install github.com/conductorone/baton/cmd/baton@main
+git clone --depth 1 https://github.com/ConductorOne/baton-sdk && (cd baton-sdk && go install ./cmd/baton)
 go install github.com/conductorone/baton-sentinel-one/cmd/baton-sentinel-one@main
 
 BATON_API_TOKEN=sentinelOneApiToken BATON_MANAGEMENT_CONSOLE_URL=https://your-management-url.net baton-sentinel-one
