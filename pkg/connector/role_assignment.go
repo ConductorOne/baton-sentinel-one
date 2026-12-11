@@ -14,7 +14,10 @@ import (
 	"github.com/conductorone/baton-sentinel-one/pkg/sentinelone"
 )
 
-var _ connectorbuilder.ResourceSyncer = (*roleAssignmentResourceType)(nil)
+var (
+	_ connectorbuilder.ResourceSyncer               = (*roleAssignmentResourceType)(nil)
+	_ connectorbuilder.ResourceProvisionerV2Limited = (*roleAssignmentResourceType)(nil)
+)
 
 // ConductorOne uses this exact slug when it requests a role on a scope.
 const roleAssignmentEntitlement = "assigned"
@@ -61,15 +64,6 @@ func rolesOnScope(scopeRoles []sentinelone.Role, scopeID string) []sentinelone.R
 		}
 	}
 	return rv
-}
-
-func hasRoleOnScope(scopeRoles []sentinelone.Role, scopeID, roleID string) bool {
-	for _, sr := range rolesOnScope(scopeRoles, scopeID) {
-		if sr.RoleID == roleID {
-			return true
-		}
-	}
-	return false
 }
 
 // scopeName reads the scope's name from a scopeRoles entry, falling back to its ID.
@@ -238,7 +232,7 @@ func (r *roleAssignmentResourceType) Grants(ctx context.Context, resource *v2.Re
 			return nil, "", nil, err
 		}
 		for _, u := range users {
-			if hasRoleOnScope(u.ScopeRoles, scope.Resource, roleID) {
+			if hasScopeRole(u.ScopeRoles, scope.Resource, roleID) {
 				rv = append(rv, grant.NewGrant(resource, roleAssignmentEntitlement, &v2.ResourceId{ResourceType: resourceTypeUser.Id, Resource: u.ID}))
 			}
 		}
@@ -256,7 +250,7 @@ func (r *roleAssignmentResourceType) Grants(ctx context.Context, resource *v2.Re
 			return nil, "", nil, err
 		}
 		for _, su := range serviceUsers {
-			if hasRoleOnScope(su.ScopeRoles, scope.Resource, roleID) {
+			if hasScopeRole(su.ScopeRoles, scope.Resource, roleID) {
 				rv = append(rv, grant.NewGrant(resource, roleAssignmentEntitlement, &v2.ResourceId{ResourceType: resourceTypeServiceUser.Id, Resource: su.ID}))
 			}
 		}
@@ -271,6 +265,42 @@ func (r *roleAssignmentResourceType) Grants(ctx context.Context, resource *v2.Re
 	}
 
 	return rv, pageToken, nil, nil
+}
+
+// Grant sets the binding's role on the binding's account or site for a console user.
+func (r *roleAssignmentResourceType) Grant(ctx context.Context, principal *v2.Resource, entitlement *v2.Entitlement) ([]*v2.Grant, annotations.Annotations, error) {
+	target, err := resolveRoleAssignmentTarget(principal, entitlement)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	alreadyGranted, err := grantScopeRole(ctx, r.client, target)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	grants := []*v2.Grant{grant.NewGrant(entitlement.GetResource(), roleAssignmentEntitlement, principal.GetId())}
+	if alreadyGranted {
+		return grants, annotations.New(&v2.GrantAlreadyExists{}), nil
+	}
+	return grants, nil, nil
+}
+
+// Revoke removes the binding's role on the binding's account or site from a console user.
+func (r *roleAssignmentResourceType) Revoke(ctx context.Context, g *v2.Grant) (annotations.Annotations, error) {
+	target, err := resolveRoleAssignmentTarget(g.GetPrincipal(), g.GetEntitlement())
+	if err != nil {
+		return nil, err
+	}
+
+	alreadyRevoked, err := revokeScopeRole(ctx, r.client, target)
+	if err != nil {
+		return nil, err
+	}
+	if alreadyRevoked {
+		return annotations.New(&v2.GrantAlreadyRevoked{}), nil
+	}
+	return nil, nil
 }
 
 func roleAssignmentBuilder(client *sentinelone.Client) *roleAssignmentResourceType {
