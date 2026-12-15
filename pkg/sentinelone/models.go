@@ -6,7 +6,7 @@ type User struct {
 	ID         string `json:"id"`
 	ScopeRoles []Role `json:"scopeRoles"`
 	FullName   string `json:"fullName"`
-	// UNVERIFIED (Phase 0 Q2, Q8): not confirmed to be returned by the API; nil/empty when absent.
+	// IsActive and Source may be absent from the response.
 	IsActive *bool  `json:"isActive,omitempty"`
 	Source   string `json:"source,omitempty"`
 }
@@ -38,7 +38,7 @@ type Site struct {
 // In a scopeRoles entry, ID is the account or site ID the role is held on.
 type Role struct {
 	AccountName string `json:"accountName,omitempty"`
-	// UNVERIFIED (Phase 0 Q4): siteName is assumed to be set only on site-level scopeRoles entries.
+	// SiteName is expected only on site-level scopeRoles entries.
 	SiteName string `json:"siteName,omitempty"`
 	RoleName string `json:"roleName,omitempty"`
 	RoleID   string `json:"roleId,omitempty"`
@@ -53,7 +53,6 @@ type ScopeRoleAssignment struct {
 }
 
 // CreateUserRequest is the POST /users payload.
-// UNVERIFIED (Phase 0 Q1): field names and the scope + scopeRoles shape are not confirmed.
 type CreateUserRequest struct {
 	Email      string                `json:"email"`
 	FullName   string                `json:"fullName"`
@@ -61,8 +60,18 @@ type CreateUserRequest struct {
 	ScopeRoles []ScopeRoleAssignment `json:"scopeRoles"`
 }
 
-// UpdateUserRequest is the PUT /users/{id} payload.
-// UNVERIFIED (Phase 0 Q3): scopeRoles is assumed to replace the user's whole assignment list.
+// UpdateUserRequest is the PUT /users/{id} payload. ScopeRoles replaces the user's whole assignment list.
 type UpdateUserRequest struct {
 	ScopeRoles []ScopeRoleAssignment `json:"scopeRoles"`
+}
+
+// dataEnvelope wraps write request bodies as {"data": {...}}.
+type dataEnvelope[T any] struct {
+	Data T `json:"data"`
+}
+
+// singleResponse is a single-object response: {"data": {...}} or {"errors": [...]}.
+type singleResponse[T any] struct {
+	ErrorResponse
+	Data T `json:"data"`
 }

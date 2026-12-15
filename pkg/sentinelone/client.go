@@ -288,6 +288,8 @@ func withOptionalJSONResponse(res interface{}) uhttp.DoOption {
 	}
 }
 
+// send builds and performs the request, decodes a 2xx body with decoder, and maps non-2xx
+// statuses and errors returned in a 200 body to gRPC codes.
 func (c *Client) send(
 	ctx context.Context,
 	method string,

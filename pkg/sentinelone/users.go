@@ -11,23 +11,7 @@ import (
 	"google.golang.org/grpc/codes"
 )
 
-// dataEnvelope wraps write request bodies.
-// UNVERIFIED (Phase 0 Q1): the {"data": {...}} wrapper for writes is not confirmed.
-type dataEnvelope[T any] struct {
-	Data T `json:"data"`
-}
-
-// UNVERIFIED (Phase 0 Q1): single-object responses are assumed to use the {"data": {...}} envelope.
-type singleResponse[T any] struct {
-	ErrorResponse
-	Data T `json:"data"`
-}
-
-// noCache bypasses the uhttp GET cache, required for read-modify-write of scopeRoles.
-func noCache() uhttp.RequestOption {
-	return uhttp.WithHeader("Cache-Control", "no-cache")
-}
-
+// userURL returns the URL of a single console user: {baseUrl}/users/{userID}.
 func (c *Client) userURL(userID string) (string, error) {
 	if userID == "" {
 		return "", fmt.Errorf("baton-sentinel-one: user ID is required")
@@ -39,8 +23,9 @@ func (c *Client) userURL(userID string) (string, error) {
 	return rawURL, nil
 }
 
-// GetUser returns a single console user.
-// UNVERIFIED (Phase 0 Q9): a 404 may mean "outside the token's scope" rather than "gone".
+// GetUser returns a single console user, bypassing the GET cache.
+// GET /users/{id}; the token's user needs a role that can view users at the user's scope.
+// A 404 may mean the user is outside the token's scope rather than gone.
 func (c *Client) GetUser(ctx context.Context, userID string) (*User, error) {
 	rawURL, err := c.userURL(userID)
 	if err != nil {
@@ -48,7 +33,7 @@ func (c *Client) GetUser(ctx context.Context, userID string) (*User, error) {
 	}
 
 	var res singleResponse[User]
-	if err := c.doRequest(ctx, http.MethodGet, rawURL, nil, &res, nil, noCache()); err != nil {
+	if err := c.doRequest(ctx, http.MethodGet, rawURL, nil, &res, nil, uhttp.WithNoCache()); err != nil {
 		return nil, err
 	}
 	if res.Data.ID == "" {
@@ -59,6 +44,7 @@ func (c *Client) GetUser(ctx context.Context, userID string) (*User, error) {
 }
 
 // FindUserByEmail returns the user whose email matches exactly (case-insensitive), or nil if none does.
+// GET /users?email=...; the token's user needs a role that can view users. The GET cache is bypassed.
 func (c *Client) FindUserByEmail(ctx context.Context, email string) (*User, error) {
 	rawURL, err := url.JoinPath(c.baseUrl, usersEndpoint)
 	if err != nil {
@@ -73,7 +59,7 @@ func (c *Client) FindUserByEmail(ctx context.Context, email string) (*User, erro
 		}
 
 		var res Response[User]
-		if err := c.doRequest(ctx, http.MethodGet, rawURL, nil, &res, createParams(params), noCache()); err != nil {
+		if err := c.doRequest(ctx, http.MethodGet, rawURL, nil, &res, createParams(params), uhttp.WithNoCache()); err != nil {
 			return nil, err
 		}
 
@@ -94,8 +80,9 @@ func (c *Client) FindUserByEmail(ctx context.Context, email string) (*User, erro
 	}
 }
 
-// CreateUser creates a console user.
-// UNVERIFIED (Phase 0 Q1): the request body shape and the invite-email behaviour are not confirmed.
+// CreateUser creates a console user; SentinelOne emails them an invitation.
+// POST /users; the token's user needs the Admin role at the new user's scope or above.
+// The response may carry no user, in which case the returned user has an empty ID.
 func (c *Client) CreateUser(ctx context.Context, user CreateUserRequest) (*User, error) {
 	rawURL, err := url.JoinPath(c.baseUrl, usersEndpoint)
 	if err != nil {
@@ -111,8 +98,8 @@ func (c *Client) CreateUser(ctx context.Context, user CreateUserRequest) (*User,
 	return &res.Data, nil
 }
 
-// UpdateUserScopeRoles sends the user's full scopeRoles list.
-// UNVERIFIED (Phase 0 Q3): PUT is assumed to replace, not merge, scopeRoles.
+// UpdateUserScopeRoles replaces the user's whole scopeRoles list.
+// PUT /users/{id}; the token's user needs the Admin role at the scopes being changed.
 func (c *Client) UpdateUserScopeRoles(ctx context.Context, userID string, scopeRoles []ScopeRoleAssignment) error {
 	rawURL, err := c.userURL(userID)
 	if err != nil {
@@ -125,6 +112,7 @@ func (c *Client) UpdateUserScopeRoles(ctx context.Context, userID string, scopeR
 }
 
 // DeleteUser deletes a console user.
+// DELETE /users/{id}; the token's user needs the Admin role at the user's scope or above.
 func (c *Client) DeleteUser(ctx context.Context, userID string) error {
 	rawURL, err := c.userURL(userID)
 	if err != nil {

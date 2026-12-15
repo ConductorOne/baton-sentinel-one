@@ -51,7 +51,7 @@ func userResource(user *sentinelone.User, parentResourceID *v2.ResourceId) (*v2.
 		"user_id":    user.ID,
 	}
 
-	// isActive is not confirmed to exist (Phase 0 Q2); without it users stay enabled as before.
+	// isActive may be absent from the response; without it users stay enabled.
 	userStatus := v2.Status_RESOURCE_STATUS_ENABLED
 	if user.IsActive != nil && !*user.IsActive {
 		userStatus = v2.Status_RESOURCE_STATUS_DISABLED
@@ -277,7 +277,7 @@ func (u *userResourceType) CreateAccount(
 		return nil, nil, nil, fmt.Errorf("failed to create user: %w", err)
 	}
 
-	// The create response body is not confirmed (Phase 0 Q1), so fall back to a lookup by email.
+	// The create response may carry no user, so fall back to a lookup by email.
 	if created == nil || created.ID == "" {
 		created, err = u.client.FindUserByEmail(ctx, in.email)
 		if err != nil {
@@ -299,8 +299,8 @@ func (u *userResourceType) CreateAccount(
 	}.Build(), nil, nil, nil
 }
 
-// Delete removes the console user. A 404 is returned as an error: it is not confirmed to mean
-// the user is gone rather than outside the token's scope (Phase 0 Q9).
+// Delete removes the console user. A 404 is returned as an error, since it may mean the user
+// is outside the token's scope rather than gone.
 func (u *userResourceType) Delete(ctx context.Context, resourceId *v2.ResourceId, _ *v2.ResourceId) (annotations.Annotations, error) {
 	if resourceId.GetResourceType() != resourceTypeUser.Id {
 		return nil, uhttp.WrapErrors(codes.InvalidArgument,
