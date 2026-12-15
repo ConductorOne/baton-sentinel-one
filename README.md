@@ -49,6 +49,13 @@ baton resources
 - Roles
 - Role assignments (only with `--use-rbac`)
 
+It also supports account provisioning:
+
+- Create console users (SentinelOne sends an invitation email). Each new user needs an email, a full name, a scope type (`account` or `site`), the account or site ID, and the ID of the user's first role on it.
+- Delete console users
+
+To provision, the API token must belong to a user with the Admin role at the highest scope you want to manage.
+
 ## RBAC role assignments (`--use-rbac`)
 
 By default, role access is synced as role-level grants on the `account scope`, `site scope` and `tenant scope` entitlements of each role.
@@ -58,16 +65,9 @@ With `--use-rbac` (`BATON_USE_RBAC=true`), the connector instead syncs `role_ass
 - The legacy role entitlements and grants are no longer synced.
 - Only role assignments held by at least one user or service user are synced.
 - Tenant-scoped role assignments are not synced, because they have no account or site.
-- The mode is sync-only: granting or revoking role assignments is not supported yet.
+- Role assignments are sync-only: granting or revoking them is not supported.
 
-The flag defaults to `false` on the command line and for existing connectors. ConductorOne pre-fills it as enabled for new connectors.
-
-It also supports account provisioning:
-
-- Create console users (SentinelOne sends an invitation email). Each new user needs an email, a full name, a scope type (`account` or `site`), the account or site ID, and the ID of the user's first role on it.
-- Delete console users
-
-To provision, the API token must belong to a user with the Admin role at the highest scope you want to manage.
+The flag defaults to `false` on the command line and for existing connectors. C1 pre-fills it as enabled for new connectors.
 
 # Contributing, Support and Issues
 
