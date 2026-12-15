@@ -64,7 +64,11 @@ Usage:
   baton-sentinel-one [command]
 
 Available Commands:
+  capabilities       Get connector capabilities
+  check-update       Check whether a newer stable connector release is available
   completion         Generate the autocompletion script for the specified shell
+  config             Get the connector config schema
+  health-check       Check the health of a running connector
   help               Help about any command
 
 Flags:
