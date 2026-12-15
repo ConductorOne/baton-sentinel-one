@@ -87,25 +87,7 @@ func grpcCodeFromSentinelOneError(code int) codes.Code {
 	//   - XSOAR community (4010010 example): https://live.paloaltonetworks.com/t5/cortex-xsoar-discussions/problems-with-sentinelone-v2-integration-401/td-p/515694
 	//   - vradchenko PowerShell module (4000040 example): https://github.com/vradchenko/PowerShell-SentinelOne/blob/main/SentinelOne.ps1#L852
 	// Known codes: 4010010 = Authentication Failed, 4030010 = Insufficient permissions.
-	httpStatus := code / 10000
-	switch httpStatus {
-	case 400:
-		return codes.InvalidArgument
-	case 401:
-		return codes.Unauthenticated
-	case 403:
-		return codes.PermissionDenied
-	case 404:
-		return codes.NotFound
-	case 409:
-		return codes.AlreadyExists
-	case 429:
-		return codes.Unavailable
-	}
-	if httpStatus >= 500 && httpStatus <= 599 {
-		return codes.Unavailable
-	}
-	return codes.Unknown
+	return uhttp.GrpcCodeFromHTTPStatus(code / 10000)
 }
 
 type Response[T any] struct {

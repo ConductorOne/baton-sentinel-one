@@ -2,6 +2,7 @@ package connector
 
 import (
 	"context"
+	"net/http"
 	"reflect"
 	"slices"
 	"testing"
@@ -73,6 +74,53 @@ func TestCreateAccount(t *testing.T) {
 	}
 	if len(f.posts) != 1 {
 		t.Fatalf("duplicate create sent a POST")
+	}
+}
+
+func TestCreateAccountEmptyCreateResponse(t *testing.T) {
+	cases := map[string]struct {
+		code int
+		body string
+	}{
+		"204 no content": {http.StatusNoContent, ""},
+		"200 empty data": {http.StatusOK, `{"data":{}}`},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			f, client := newTestServer(t)
+			f.emailLookupMisses = 1
+			f.createStatus, f.createBody = tc.code, tc.body
+
+			resp, _, _, err := userBuilder(client).CreateAccount(context.Background(), accountInfo(t, validAccountFields()), nil)
+			if err != nil {
+				t.Fatalf("create: %v", err)
+			}
+			success, ok := resp.(*v2.CreateAccountResponse_SuccessResult)
+			if !ok {
+				t.Fatalf("got %T, want success result", resp)
+			}
+			if got := success.GetResource().GetId().GetResource(); got != "900" {
+				t.Fatalf("resource = %q, want 900", got)
+			}
+			if len(f.posts) != 1 {
+				t.Fatalf("posts = %d, want 1", len(f.posts))
+			}
+		})
+	}
+}
+
+func TestCreateAccountConflictLookupError(t *testing.T) {
+	f, client := newTestServer(t)
+	f.users["1"] = &sentinelone.User{ID: "1", Email: "new@example.com", Scope: resourceTypeAccount.Id}
+	f.emailLookupMisses = 1
+	f.emailLookupErrors = 1
+
+	_, _, _, err := userBuilder(client).CreateAccount(context.Background(), accountInfo(t, validAccountFields()), nil)
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if got := status.Code(err); got != codes.Unavailable {
+		t.Fatalf("code = %v, want Unavailable (%v)", got, err)
 	}
 }
 

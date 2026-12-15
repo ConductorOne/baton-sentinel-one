@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/conductorone/baton-sdk/pkg/uhttp"
+	"google.golang.org/grpc/codes"
 )
 
 // dataEnvelope wraps write request bodies.
@@ -83,8 +84,11 @@ func (c *Client) FindUserByEmail(ctx context.Context, email string) (*User, erro
 			}
 		}
 
-		if res.Pagination.NextCursor == "" || res.Pagination.NextCursor == page {
+		if res.Pagination.NextCursor == "" {
 			return nil, nil
+		}
+		if res.Pagination.NextCursor == page {
+			return nil, uhttp.WrapErrors(codes.Internal, "baton-sentinel-one: find user by email: API returned the same cursor twice")
 		}
 		page = res.Pagination.NextCursor
 	}
@@ -100,7 +104,7 @@ func (c *Client) CreateUser(ctx context.Context, user CreateUserRequest) (*User,
 
 	var res singleResponse[User]
 	body := dataEnvelope[CreateUserRequest]{Data: user}
-	if err := c.doRequest(ctx, http.MethodPost, rawURL, body, &res, nil); err != nil {
+	if err := c.doWrite(ctx, http.MethodPost, rawURL, body, &res); err != nil {
 		return nil, err
 	}
 

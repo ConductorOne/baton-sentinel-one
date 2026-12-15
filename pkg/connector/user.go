@@ -267,7 +267,11 @@ func (u *userResourceType) CreateAccount(
 	})
 	if err != nil {
 		if status.Code(err) == codes.AlreadyExists {
-			if existing, lookupErr := u.client.FindUserByEmail(ctx, in.email); lookupErr == nil && existing != nil {
+			existing, lookupErr := u.client.FindUserByEmail(ctx, in.email)
+			if lookupErr != nil {
+				return nil, nil, nil, fmt.Errorf("baton-sentinel-one: failed to look up user after conflict: %w", lookupErr)
+			}
+			if existing != nil {
 				return u.alreadyExists(existing, in)
 			}
 		}

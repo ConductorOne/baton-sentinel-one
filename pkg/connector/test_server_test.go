@@ -24,6 +24,11 @@ type testServer struct {
 	nextID       string
 	// emailLookupMisses makes that many email lookups return no users, to reach the 409 path.
 	emailLookupMisses int
+	// emailLookupErrors makes that many email lookups, after the misses, fail with a 500.
+	emailLookupErrors int
+	// createStatus and createBody, when createStatus is set, replace the response of a successful POST /users.
+	createStatus int
+	createBody   string
 }
 
 func newTestServer(t *testing.T) (*testServer, *sentinelone.Client) {
@@ -62,6 +67,11 @@ func (f *testServer) serve(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, map[string]interface{}{"data": out, "pagination": empty})
 			return
 		}
+		if q.Get("email") != "" && f.emailLookupErrors > 0 {
+			f.emailLookupErrors--
+			writeAPIError(w, http.StatusInternalServerError, 5000010, "internal error")
+			return
+		}
 		for _, u := range f.sortedUsers() {
 			if v := q.Get("email"); v != "" && !strings.Contains(strings.ToLower(u.Email), strings.ToLower(v)) {
 				continue
@@ -93,6 +103,12 @@ func (f *testServer) serve(w http.ResponseWriter, r *http.Request) {
 			u.ScopeRoles = append(u.ScopeRoles, sentinelone.Role{ID: sr.ID, RoleID: sr.RoleID})
 		}
 		f.users[u.ID] = u
+		if f.createStatus != 0 {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(f.createStatus)
+			_, _ = w.Write([]byte(f.createBody))
+			return
+		}
 		writeJSON(w, http.StatusOK, map[string]interface{}{"data": u})
 
 	case strings.HasPrefix(path, "users/"):

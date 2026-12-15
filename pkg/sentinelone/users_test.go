@@ -71,6 +71,36 @@ func TestCreateUser(t *testing.T) {
 	assertJSONEqual(t, r.body, `{"data":{"email":"a@b.c","fullName":"A B","scope":"account","scopeRoles":[{"id":"100","roleId":"9"}]}}`)
 }
 
+func TestCreateUserAcceptsEmptySuccessBody(t *testing.T) {
+	responses := []struct {
+		name string
+		code int
+		body string
+	}{
+		{"204 no content", http.StatusNoContent, ""},
+		{"200 empty body", http.StatusOK, ""},
+		{"200 empty data", http.StatusOK, `{"data":{}}`},
+	}
+	for _, rr := range responses {
+		t.Run(rr.name, func(t *testing.T) {
+			client, _ := newRecordingServer(t, rr.code, rr.body)
+			u, err := client.CreateUser(context.Background(), CreateUserRequest{Email: "a@b.c"})
+			if err != nil {
+				t.Fatalf("got %v, want success", err)
+			}
+			if u == nil || u.ID != "" {
+				t.Fatalf("got %+v, want user with empty ID", u)
+			}
+		})
+	}
+	t.Run("200 with errors", func(t *testing.T) {
+		client, _ := newRecordingServer(t, http.StatusOK, `{"errors":[{"code":4000010,"detail":"invalid","title":"Validation Error"}]}`)
+		if _, err := client.CreateUser(context.Background(), CreateUserRequest{Email: "a@b.c"}); status.Code(err) != codes.InvalidArgument {
+			t.Fatalf("got %v, want InvalidArgument", err)
+		}
+	})
+}
+
 func TestUpdateUserScopeRolesSendsFullList(t *testing.T) {
 	client, reqs := newRecordingServer(t, http.StatusOK, `{"data":{"id":"1"}}`)
 
@@ -169,6 +199,22 @@ func TestFindUserByEmailExactMatch(t *testing.T) {
 	}
 }
 
+func TestFindUserByEmailRepeatedCursor(t *testing.T) {
+	client, reqs := newRecordingServer(t, http.StatusOK,
+		`{"data":[{"id":"1","email":"other@example.com"}],"pagination":{"nextCursor":"abc"}}`)
+
+	u, err := client.FindUserByEmail(context.Background(), "jane@example.com")
+	if err == nil {
+		t.Fatalf("got %+v, want error", u)
+	}
+	if status.Code(err) != codes.Internal {
+		t.Fatalf("code = %v, want Internal (%v)", status.Code(err), err)
+	}
+	if len(*reqs) != 2 {
+		t.Fatalf("requests = %d, want 2", len(*reqs))
+	}
+}
+
 func TestWriteErrorCodes(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -198,15 +244,19 @@ func TestWriteErrorCodes(t *testing.T) {
 
 func TestGrpcCodeFromSentinelOneError(t *testing.T) {
 	tests := map[int]codes.Code{
+		0:       codes.Unknown,
+		1234567: codes.Unknown,
 		4000010: codes.InvalidArgument,
 		4010010: codes.Unauthenticated,
 		4030010: codes.PermissionDenied,
 		4040010: codes.NotFound,
+		4080000: codes.DeadlineExceeded,
 		4090010: codes.AlreadyExists,
+		4220000: codes.InvalidArgument,
 		4290010: codes.Unavailable,
-		5000010: codes.Unavailable,
+		5000000: codes.Unavailable,
+		5010000: codes.Unimplemented,
 		5030010: codes.Unavailable,
-		1234567: codes.Unknown,
 	}
 	for in, want := range tests {
 		if got := grpcCodeFromSentinelOneError(in); got != want {
