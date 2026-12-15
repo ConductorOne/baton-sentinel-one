@@ -33,8 +33,9 @@ var (
 	UseRBACField = field.BoolField(
 		"use-rbac",
 		field.WithDisplayName("Use RBAC role assignments"),
-		field.WithDescription("Sync role assignments as scope-binding resources (role on account/site) instead of role-level grants. "+
-			"Enables role-on-scope requests and reviews in ConductorOne. "+
+		field.WithDescription("Sync role assignments as scope-binding resources (role on account/site) instead of role-level grants, "+
+			"so you can review access by role and by account or site in C1. "+
+			"Requesting or removing a role assignment through C1 is not available. "+
 			"When enabled, the legacy 'account/site/tenant scope' role entitlements are no longer synced and their grant history ends."),
 		field.WithDefaultValue(false),
 		field.WithSuggestedValue(true),

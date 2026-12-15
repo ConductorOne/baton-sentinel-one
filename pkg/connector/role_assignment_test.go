@@ -173,7 +173,7 @@ func TestRoleAssignmentGrantIsUnimplemented(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ents, _, err := roleAssignmentBuilder(nil).Entitlements(ctx, binding, rs.SyncOpAttrs{})
+	ents, _, err := roleAssignmentBuilder(nil, true).Entitlements(ctx, binding, rs.SyncOpAttrs{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,5 +240,52 @@ func TestSeenPageTokenAcceptsLegacyBag(t *testing.T) {
 	}
 	if empty != "" {
 		t.Errorf("finished bag must produce an empty token, got %q", empty)
+	}
+}
+
+// role_assignment is registered whatever use-rbac says; with the setting off it must emit nothing,
+// even when called directly on a scope that holds bindings.
+func TestRoleAssignmentRegisteredButInertWhenFlagOff(t *testing.T) {
+	ctx := context.Background()
+	srv := newRBACFixtureServer(t)
+
+	for _, useRBAC := range []bool{false, true} {
+		found := false
+		for _, s := range newTestSyncers(t, ctx, srv.URL, useRBAC) {
+			if s.ResourceType(ctx).Id == resourceTypeRoleAssignment.Id {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("use-rbac=%v: role_assignment type not registered", useRBAC)
+		}
+	}
+
+	c, err := New(ctx, srv.URL, "test-token", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	off := roleAssignmentBuilder(c.client, false)
+	scope := &v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: "1001"}
+
+	res, results, err := off.List(ctx, scope, rs.SyncOpAttrs{})
+	next := resultsToken(results)
+	if err != nil || len(res) != 0 || next != "" {
+		t.Errorf("List with use-rbac off = %d resources, next %q, err %v; want none", len(res), next, err)
+	}
+
+	binding, err := roleAssignmentResource(scopeRoleEntry("r1", "Admin", "1001"), scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ents, results, err := off.Entitlements(ctx, binding, rs.SyncOpAttrs{})
+	next = resultsToken(results)
+	if err != nil || len(ents) != 0 || next != "" {
+		t.Errorf("Entitlements with use-rbac off = %d, next %q, err %v; want none", len(ents), next, err)
+	}
+	grants, results, err := off.Grants(ctx, binding, rs.SyncOpAttrs{})
+	next = resultsToken(results)
+	if err != nil || len(grants) != 0 || next != "" {
+		t.Errorf("Grants with use-rbac off = %d, next %q, err %v; want none", len(grants), next, err)
 	}
 }

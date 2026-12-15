@@ -20,9 +20,12 @@ const roleAssignmentEntitlement = "assigned"
 
 // roleAssignmentResourceType syncs role-on-scope bindings (a role held on one account or site).
 // Bindings are discovered from the scopeRoles of the scope's principals, so only assigned pairs are synced.
+// The type is always registered so the resource type set does not depend on use-rbac; with the setting off
+// (enabled=false) it emits nothing, so the legacy role entitlements and the bindings never sync together.
 type roleAssignmentResourceType struct {
 	resourceType *v2.ResourceType
 	client       *sentinelone.Client
+	enabled      bool
 }
 
 func (r *roleAssignmentResourceType) ResourceType(_ context.Context) *v2.ResourceType {
@@ -113,6 +116,9 @@ func roleAssignmentResource(entry sentinelone.Role, scope *v2.ResourceId) (*v2.R
 // List emits the bindings observed on the parent scope.
 // To list every role assignable on the scope instead, replace the principal scan with GET /rbac/roles?accountIds|siteIds.
 func (r *roleAssignmentResourceType) List(ctx context.Context, parentID *v2.ResourceId, opts rs.SyncOpAttrs) ([]*v2.Resource, *rs.SyncOpResults, error) {
+	if !r.enabled {
+		return nil, &rs.SyncOpResults{}, nil
+	}
 	scopeFilter, ok := scopeFilterFor(parentID)
 	if !ok {
 		return nil, &rs.SyncOpResults{}, nil
@@ -189,6 +195,9 @@ func (r *roleAssignmentResourceType) List(ctx context.Context, parentID *v2.Reso
 }
 
 func (r *roleAssignmentResourceType) Entitlements(_ context.Context, resource *v2.Resource, _ rs.SyncOpAttrs) ([]*v2.Entitlement, *rs.SyncOpResults, error) {
+	if !r.enabled {
+		return nil, &rs.SyncOpResults{}, nil
+	}
 	return []*v2.Entitlement{
 		ent.NewAssignmentEntitlement(
 			resource,
@@ -201,6 +210,9 @@ func (r *roleAssignmentResourceType) Entitlements(_ context.Context, resource *v
 }
 
 func (r *roleAssignmentResourceType) Grants(ctx context.Context, resource *v2.Resource, opts rs.SyncOpAttrs) ([]*v2.Grant, *rs.SyncOpResults, error) {
+	if !r.enabled {
+		return nil, &rs.SyncOpResults{}, nil
+	}
 	trait, err := rs.GetScopeBindingTrait(resource)
 	if err != nil {
 		return nil, nil, fmt.Errorf("baton-sentinel-one: role assignment %s: %w", resource.Id.Resource, err)
@@ -272,9 +284,10 @@ func (r *roleAssignmentResourceType) Grants(ctx context.Context, resource *v2.Re
 	return rv, &rs.SyncOpResults{NextPageToken: pageToken}, nil
 }
 
-func roleAssignmentBuilder(client *sentinelone.Client) *roleAssignmentResourceType {
+func roleAssignmentBuilder(client *sentinelone.Client, enabled bool) *roleAssignmentResourceType {
 	return &roleAssignmentResourceType{
 		resourceType: resourceTypeRoleAssignment,
 		client:       client,
+		enabled:      enabled,
 	}
 }

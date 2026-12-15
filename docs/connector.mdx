@@ -184,8 +184,9 @@ stringData:
   BATON_API_TOKEN: <SentinelOne API token>
   BATON_MANAGEMENT_CONSOLE_URL: <Base URL of your SentinelOne instance in the form https://acmeco.sentinelone.net>
 
-  # Optional: sync roles held on each account and site as role assignments
-  BATON_USE_RBAC: "true"
+  # Optional: sync roles held on each account and site as role assignments.
+  # Uncomment to switch to the role assignment model; the legacy role grants and their history end.
+  # BATON_USE_RBAC: "true"
 ```
 
 Run `--help` to see all available configuration flags and environment variables.

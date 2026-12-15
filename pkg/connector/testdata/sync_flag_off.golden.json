@@ -3,6 +3,7 @@
     "{\"annotations\":[{\"@type\":\"type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants\"}],\"displayName\":\"Service User\",\"id\":\"service_user\",\"traits\":[\"TRAIT_USER\"]}",
     "{\"annotations\":[{\"@type\":\"type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants\"}],\"displayName\":\"User\",\"id\":\"user\",\"traits\":[\"TRAIT_USER\"]}",
     "{\"displayName\":\"Account\",\"id\":\"account\"}",
+    "{\"displayName\":\"Role Assignment\",\"id\":\"role_assignment\",\"traits\":[\"TRAIT_SCOPE_BINDING\"]}",
     "{\"displayName\":\"Role\",\"id\":\"role\",\"traits\":[\"TRAIT_ROLE\"]}",
     "{\"displayName\":\"Site\",\"id\":\"site\"}"
   ],
