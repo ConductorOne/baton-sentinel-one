@@ -58,9 +58,9 @@ With `--use-rbac` (`BATON_USE_RBAC=true`), the connector instead syncs `role_ass
 - The legacy role entitlements and grants are no longer synced.
 - Only role assignments held by at least one user or service user are synced.
 - Tenant-scoped role assignments are not synced, because they have no account or site.
-- The mode is sync-only: granting or revoking role assignments is not supported yet.
+- The mode is sync-only: granting or revoking role assignments is not supported.
 
-The flag defaults to `false` on the command line and for existing connectors. ConductorOne pre-fills it as enabled for new connectors.
+The flag defaults to `false` on the command line and for existing connectors. C1 pre-fills it as enabled for new connectors.
 
 # Contributing, Support and Issues
 

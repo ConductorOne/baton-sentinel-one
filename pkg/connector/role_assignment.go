@@ -53,8 +53,8 @@ func scopeFilterFor(scope *v2.ResourceId) (string, bool) {
 }
 
 // rolesOnScope returns the scopeRoles entries held directly on scopeID.
-// UNVERIFIED (Phase 0 Q4): assumes an entry's "id" is the account or site ID the role applies to.
-// Matching on the exact scope ID keeps account-level roles from leaking onto the account's sites.
+// A scopeRoles entry's id is the account or site the role is held on; matching on the exact
+// scope ID keeps account-level roles from leaking onto the account's sites.
 func rolesOnScope(scopeRoles []sentinelone.Role, scopeID string) []sentinelone.Role {
 	var rv []sentinelone.Role
 	for _, sr := range scopeRoles {
@@ -74,8 +74,7 @@ func hasRoleOnScope(scopeRoles []sentinelone.Role, scopeID, roleID string) bool 
 	return false
 }
 
-// scopeName reads the scope's name from a scopeRoles entry, falling back to its ID.
-// UNVERIFIED (Phase 0 Q4): "siteName" on site entries is not confirmed by the current connector.
+// scopeName reads the scope's name from a scopeRoles entry (accountName or siteName), falling back to its ID.
 func scopeName(entry sentinelone.Role, scope *v2.ResourceId) string {
 	name := entry.AccountName
 	if scope.ResourceType == resourceTypeSite.Id {
@@ -113,8 +112,7 @@ func roleAssignmentResource(entry sentinelone.Role, scope *v2.ResourceId) (*v2.R
 	)
 }
 
-// List emits the bindings observed on the parent scope.
-// To list every role assignable on the scope instead, replace the principal scan with GET /rbac/roles?accountIds|siteIds.
+// List emits the bindings held by at least one user or service user on the parent scope.
 func (r *roleAssignmentResourceType) List(ctx context.Context, parentID *v2.ResourceId, opts rs.SyncOpAttrs) ([]*v2.Resource, *rs.SyncOpResults, error) {
 	if !r.enabled {
 		return nil, &rs.SyncOpResults{}, nil
