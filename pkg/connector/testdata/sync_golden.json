@@ -308,9 +308,40 @@
     "call": "ListResources",
     "resource_type_id": "service_user",
     "request_page_token": "",
-    "next_page_token": "",
+    "next_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"service_user\"}}",
     "annotations": [],
     "items": []
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "service_user",
+    "request_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"service_user\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.UserTrait",
+            "account_type": "ACCOUNT_TYPE_SERVICE",
+            "status": {
+              "status": "STATUS_ENABLED"
+            }
+          }
+        ],
+        "display_name": "SIEM Export",
+        "id": {
+          "resource": "su2",
+          "resource_type": "service_user"
+        },
+        "profile": {
+          "first_name": "SIEM",
+          "last_name": "Export",
+          "user_id": "su2"
+        },
+        "status": {}
+      }
+    ]
   },
   {
     "call": "ListResources",
@@ -324,9 +355,81 @@
     "call": "ListResources",
     "resource_type_id": "user",
     "request_page_token": "",
+    "next_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.UserTrait",
+            "account_type": "ACCOUNT_TYPE_HUMAN",
+            "emails": [
+              {
+                "address": "grace@example.com",
+                "is_primary": true
+              }
+            ],
+            "status": {
+              "status": "STATUS_ENABLED"
+            }
+          }
+        ],
+        "display_name": "Grace Hopper",
+        "id": {
+          "resource": "u2",
+          "resource_type": "user"
+        },
+        "profile": {
+          "first_name": "Grace",
+          "last_name": "Hopper",
+          "login": "grace@example.com",
+          "user_id": "u2"
+        },
+        "status": {
+          "status": "RESOURCE_STATUS_ENABLED"
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "user",
+    "request_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
     "next_page_token": "",
     "annotations": [],
-    "items": []
+    "items": [
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.UserTrait",
+            "account_type": "ACCOUNT_TYPE_HUMAN",
+            "emails": [
+              {
+                "address": "linus@example.com",
+                "is_primary": true
+              }
+            ],
+            "status": {
+              "status": "STATUS_ENABLED"
+            }
+          }
+        ],
+        "display_name": "Linus",
+        "id": {
+          "resource": "u3",
+          "resource_type": "user"
+        },
+        "profile": {
+          "first_name": "Linus",
+          "last_name": "",
+          "login": "linus@example.com",
+          "user_id": "u3"
+        },
+        "status": {
+          "status": "RESOURCE_STATUS_ENABLED"
+        }
+      }
+    ]
   },
   {
     "call": "ListResources",
@@ -370,41 +473,6 @@
         "status": {
           "status": "RESOURCE_STATUS_ENABLED"
         }
-      },
-      {
-        "annotations": [
-          {
-            "@type": "type.googleapis.com/c1.connector.v2.UserTrait",
-            "account_type": "ACCOUNT_TYPE_HUMAN",
-            "emails": [
-              {
-                "address": "grace@example.com",
-                "is_primary": true
-              }
-            ],
-            "status": {
-              "status": "STATUS_ENABLED"
-            }
-          }
-        ],
-        "display_name": "Grace Hopper",
-        "id": {
-          "resource": "u2",
-          "resource_type": "user"
-        },
-        "parent_resource_id": {
-          "resource": "a1",
-          "resource_type": "account"
-        },
-        "profile": {
-          "first_name": "Grace",
-          "last_name": "Hopper",
-          "login": "grace@example.com",
-          "user_id": "u2"
-        },
-        "status": {
-          "status": "RESOURCE_STATUS_ENABLED"
-        }
       }
     ]
   },
@@ -415,115 +483,16 @@
     "request_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
     "next_page_token": "",
     "annotations": [],
-    "items": [
-      {
-        "annotations": [
-          {
-            "@type": "type.googleapis.com/c1.connector.v2.UserTrait",
-            "account_type": "ACCOUNT_TYPE_HUMAN",
-            "emails": [
-              {
-                "address": "linus@example.com",
-                "is_primary": true
-              }
-            ],
-            "status": {
-              "status": "STATUS_ENABLED"
-            }
-          }
-        ],
-        "display_name": "Linus",
-        "id": {
-          "resource": "u3",
-          "resource_type": "user"
-        },
-        "parent_resource_id": {
-          "resource": "a1",
-          "resource_type": "account"
-        },
-        "profile": {
-          "first_name": "Linus",
-          "last_name": "",
-          "login": "linus@example.com",
-          "user_id": "u3"
-        },
-        "status": {
-          "status": "RESOURCE_STATUS_ENABLED"
-        }
-      }
-    ]
+    "items": []
   },
   {
     "call": "ListResources",
     "resource_type_id": "service_user",
     "parent": "account/a1",
     "request_page_token": "",
-    "next_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"service_user\"}}",
-    "annotations": [],
-    "items": [
-      {
-        "annotations": [
-          {
-            "@type": "type.googleapis.com/c1.connector.v2.UserTrait",
-            "account_type": "ACCOUNT_TYPE_SERVICE",
-            "status": {
-              "status": "STATUS_ENABLED"
-            }
-          }
-        ],
-        "display_name": "CI Bot",
-        "id": {
-          "resource": "su1",
-          "resource_type": "service_user"
-        },
-        "parent_resource_id": {
-          "resource": "a1",
-          "resource_type": "account"
-        },
-        "profile": {
-          "first_name": "CI",
-          "last_name": "Bot",
-          "user_id": "su1"
-        },
-        "status": {}
-      }
-    ]
-  },
-  {
-    "call": "ListResources",
-    "resource_type_id": "service_user",
-    "parent": "account/a1",
-    "request_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"service_user\"}}",
     "next_page_token": "",
     "annotations": [],
-    "items": [
-      {
-        "annotations": [
-          {
-            "@type": "type.googleapis.com/c1.connector.v2.UserTrait",
-            "account_type": "ACCOUNT_TYPE_SERVICE",
-            "status": {
-              "status": "STATUS_ENABLED"
-            }
-          }
-        ],
-        "display_name": "SIEM Export",
-        "id": {
-          "resource": "su2",
-          "resource_type": "service_user"
-        },
-        "parent_resource_id": {
-          "resource": "a1",
-          "resource_type": "account"
-        },
-        "profile": {
-          "first_name": "SIEM",
-          "last_name": "Export",
-          "user_id": "su2"
-        },
-        "status": {}
-      }
-    ]
+    "items": []
   },
   {
     "call": "ListResources",
@@ -583,132 +552,16 @@
     "resource_type_id": "user",
     "parent": "account/a2",
     "request_page_token": "",
-    "next_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
-    "annotations": [],
-    "items": [
-      {
-        "annotations": [
-          {
-            "@type": "type.googleapis.com/c1.connector.v2.UserTrait",
-            "account_type": "ACCOUNT_TYPE_HUMAN",
-            "emails": [
-              {
-                "address": "ada@example.com",
-                "is_primary": true
-              }
-            ],
-            "status": {
-              "status": "STATUS_ENABLED"
-            }
-          }
-        ],
-        "display_name": "Ada Lovelace",
-        "id": {
-          "resource": "u1",
-          "resource_type": "user"
-        },
-        "parent_resource_id": {
-          "resource": "a2",
-          "resource_type": "account"
-        },
-        "profile": {
-          "first_name": "Ada",
-          "last_name": "Lovelace",
-          "login": "ada@example.com",
-          "user_id": "u1"
-        },
-        "status": {
-          "status": "RESOURCE_STATUS_ENABLED"
-        }
-      },
-      {
-        "annotations": [
-          {
-            "@type": "type.googleapis.com/c1.connector.v2.UserTrait",
-            "account_type": "ACCOUNT_TYPE_HUMAN",
-            "emails": [
-              {
-                "address": "grace@example.com",
-                "is_primary": true
-              }
-            ],
-            "status": {
-              "status": "STATUS_ENABLED"
-            }
-          }
-        ],
-        "display_name": "Grace Hopper",
-        "id": {
-          "resource": "u2",
-          "resource_type": "user"
-        },
-        "parent_resource_id": {
-          "resource": "a2",
-          "resource_type": "account"
-        },
-        "profile": {
-          "first_name": "Grace",
-          "last_name": "Hopper",
-          "login": "grace@example.com",
-          "user_id": "u2"
-        },
-        "status": {
-          "status": "RESOURCE_STATUS_ENABLED"
-        }
-      }
-    ]
-  },
-  {
-    "call": "ListResources",
-    "resource_type_id": "user",
-    "parent": "account/a2",
-    "request_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
     "next_page_token": "",
     "annotations": [],
-    "items": [
-      {
-        "annotations": [
-          {
-            "@type": "type.googleapis.com/c1.connector.v2.UserTrait",
-            "account_type": "ACCOUNT_TYPE_HUMAN",
-            "emails": [
-              {
-                "address": "linus@example.com",
-                "is_primary": true
-              }
-            ],
-            "status": {
-              "status": "STATUS_ENABLED"
-            }
-          }
-        ],
-        "display_name": "Linus",
-        "id": {
-          "resource": "u3",
-          "resource_type": "user"
-        },
-        "parent_resource_id": {
-          "resource": "a2",
-          "resource_type": "account"
-        },
-        "profile": {
-          "first_name": "Linus",
-          "last_name": "",
-          "login": "linus@example.com",
-          "user_id": "u3"
-        },
-        "status": {
-          "status": "RESOURCE_STATUS_ENABLED"
-        }
-      }
-    ]
+    "items": []
   },
   {
     "call": "ListResources",
     "resource_type_id": "service_user",
     "parent": "account/a2",
     "request_page_token": "",
-    "next_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"service_user\"}}",
+    "next_page_token": "",
     "annotations": [],
     "items": [
       {
@@ -734,42 +587,6 @@
           "first_name": "CI",
           "last_name": "Bot",
           "user_id": "su1"
-        },
-        "status": {}
-      }
-    ]
-  },
-  {
-    "call": "ListResources",
-    "resource_type_id": "service_user",
-    "parent": "account/a2",
-    "request_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"service_user\"}}",
-    "next_page_token": "",
-    "annotations": [],
-    "items": [
-      {
-        "annotations": [
-          {
-            "@type": "type.googleapis.com/c1.connector.v2.UserTrait",
-            "account_type": "ACCOUNT_TYPE_SERVICE",
-            "status": {
-              "status": "STATUS_ENABLED"
-            }
-          }
-        ],
-        "display_name": "SIEM Export",
-        "id": {
-          "resource": "su2",
-          "resource_type": "service_user"
-        },
-        "parent_resource_id": {
-          "resource": "a2",
-          "resource_type": "account"
-        },
-        "profile": {
-          "first_name": "SIEM",
-          "last_name": "Export",
-          "user_id": "su2"
         },
         "status": {}
       }
@@ -2067,8 +1884,8 @@
   },
   {
     "call": "ListEntitlements",
-    "resource_type_id": "user",
-    "resource_id": "user/u1",
+    "resource_type_id": "service_user",
+    "resource_id": "service_user/su2",
     "request_page_token": "",
     "next_page_token": "",
     "annotations": [],
@@ -2076,8 +1893,8 @@
   },
   {
     "call": "ListGrants",
-    "resource_type_id": "user",
-    "resource_id": "user/u1",
+    "resource_type_id": "service_user",
+    "resource_id": "service_user/su2",
     "request_page_token": "",
     "next_page_token": "",
     "annotations": [],
@@ -2121,8 +1938,8 @@
   },
   {
     "call": "ListEntitlements",
-    "resource_type_id": "service_user",
-    "resource_id": "service_user/su1",
+    "resource_type_id": "user",
+    "resource_id": "user/u1",
     "request_page_token": "",
     "next_page_token": "",
     "annotations": [],
@@ -2130,26 +1947,8 @@
   },
   {
     "call": "ListGrants",
-    "resource_type_id": "service_user",
-    "resource_id": "service_user/su1",
-    "request_page_token": "",
-    "next_page_token": "",
-    "annotations": [],
-    "items": []
-  },
-  {
-    "call": "ListEntitlements",
-    "resource_type_id": "service_user",
-    "resource_id": "service_user/su2",
-    "request_page_token": "",
-    "next_page_token": "",
-    "annotations": [],
-    "items": []
-  },
-  {
-    "call": "ListGrants",
-    "resource_type_id": "service_user",
-    "resource_id": "service_user/su2",
+    "resource_type_id": "user",
+    "resource_id": "user/u1",
     "request_page_token": "",
     "next_page_token": "",
     "annotations": [],
@@ -2442,6 +2241,24 @@
     "resource_type_id": "site",
     "resource_id": "site/s3",
     "request_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListEntitlements",
+    "resource_type_id": "service_user",
+    "resource_id": "service_user/su1",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "service_user",
+    "resource_id": "service_user/su1",
+    "request_page_token": "",
     "next_page_token": "",
     "annotations": [],
     "items": []
