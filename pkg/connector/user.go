@@ -225,8 +225,7 @@ func parentForExistingUser(user *sentinelone.User, in *newAccountInput) *v2.Reso
 	return &v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: accountID}
 }
 
-// alreadyExists links the existing user as is: the requested scope and role are not applied,
-// roles are managed through their own grants.
+// alreadyExists links the existing user as is: the requested scope and role are not applied.
 func (u *userResourceType) alreadyExists(user *sentinelone.User, in *newAccountInput) (connectorbuilder.CreateAccountResponse, []*v2.PlaintextData, annotations.Annotations, error) {
 	ur, err := userResource(user, parentForExistingUser(user, in))
 	if err != nil {
