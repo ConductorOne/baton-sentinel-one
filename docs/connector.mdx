@@ -22,7 +22,7 @@ The SentinelOne connector supports [automatic account provisioning](/product/adm
 **Notes:**
 - In this table, **Accounts** are SentinelOne accounts (the containers that hold sites). People who sign in to the SentinelOne console are listed as **Users**.
 - Users who only have access at the account level appear under each SentinelOne account they belong to. Users with site-level or global access appear once, without a parent account.
-- Disabling a user is not supported. To remove someone's access, delete the user.
+- The connector can't disable SentinelOne users. Deprovisioning a user deletes them from SentinelOne.
 
 ### Account provisioning
 
@@ -48,7 +48,7 @@ A user with access to the SentinelOne management console must perform this task.
 
 The API token has the same role and access level as the SentinelOne user who creates it.
 
-- **Sync only:** the user needs a role that can view users, accounts, sites, and roles at every level you want to see in C1.
+- **Sync only:** the user needs a role that can view users, service users, accounts, sites, and roles at every level you want to see in C1.
 - **Account provisioning:** the user needs the **Admin** role at the highest level you want C1 to manage. For example, a token created by a site Admin can't create or delete account-level users.
 
 ### Generate a SentinelOne API token

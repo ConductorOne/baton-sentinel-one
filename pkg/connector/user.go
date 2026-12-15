@@ -69,7 +69,6 @@ func userResource(user *sentinelone.User, parentResourceID *v2.ResourceId) (*v2.
 		rs.WithResourceProfile(profile),
 		rs.WithResourceStatus(userStatus, ""),
 		rs.WithParentResourceID(parentResourceID),
-		rs.WithExternalID(&v2.ExternalId{Id: user.ID}),
 	)
 	if err != nil {
 		return nil, err
@@ -253,7 +252,7 @@ func (u *userResourceType) CreateAccount(
 
 	existing, err := u.client.FindUserByEmail(ctx, in.email)
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("baton-sentinel-one: failed to look up user by email: %w", err)
+		return nil, nil, nil, fmt.Errorf("failed to look up user by email: %w", err)
 	}
 	if existing != nil {
 		return u.alreadyExists(existing, in)
@@ -269,20 +268,20 @@ func (u *userResourceType) CreateAccount(
 		if status.Code(err) == codes.AlreadyExists {
 			existing, lookupErr := u.client.FindUserByEmail(ctx, in.email)
 			if lookupErr != nil {
-				return nil, nil, nil, fmt.Errorf("baton-sentinel-one: failed to look up user after conflict: %w", lookupErr)
+				return nil, nil, nil, fmt.Errorf("failed to look up user after conflict: %w", lookupErr)
 			}
 			if existing != nil {
 				return u.alreadyExists(existing, in)
 			}
 		}
-		return nil, nil, nil, fmt.Errorf("baton-sentinel-one: failed to create user: %w", err)
+		return nil, nil, nil, fmt.Errorf("failed to create user: %w", err)
 	}
 
 	// The create response body is not confirmed (Phase 0 Q1), so fall back to a lookup by email.
 	if created == nil || created.ID == "" {
 		created, err = u.client.FindUserByEmail(ctx, in.email)
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("baton-sentinel-one: failed to look up created user: %w", err)
+			return nil, nil, nil, fmt.Errorf("failed to look up created user: %w", err)
 		}
 		if created == nil {
 			return nil, nil, nil, fmt.Errorf("baton-sentinel-one: created user %s was not found", in.email)
@@ -313,7 +312,7 @@ func (u *userResourceType) Delete(ctx context.Context, resourceId *v2.ResourceId
 	}
 
 	if err := u.client.DeleteUser(ctx, userID); err != nil {
-		return nil, fmt.Errorf("baton-sentinel-one: failed to delete user %s: %w", userID, err)
+		return nil, fmt.Errorf("failed to delete user %s: %w", userID, err)
 	}
 
 	return nil, nil

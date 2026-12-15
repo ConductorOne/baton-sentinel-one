@@ -375,9 +375,6 @@
           }
         ],
         "display_name": "Grace Hopper",
-        "external_id": {
-          "id": "u2"
-        },
         "id": {
           "resource": "u2",
           "resource_type": "user"
@@ -418,9 +415,6 @@
           }
         ],
         "display_name": "Linus",
-        "external_id": {
-          "id": "u3"
-        },
         "id": {
           "resource": "u3",
           "resource_type": "user"
@@ -462,9 +456,6 @@
           }
         ],
         "display_name": "Ada Lovelace",
-        "external_id": {
-          "id": "u1"
-        },
         "id": {
           "resource": "u1",
           "resource_type": "user"

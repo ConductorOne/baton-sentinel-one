@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
@@ -122,6 +123,9 @@ func TestCreateAccountConflictLookupError(t *testing.T) {
 	if got := status.Code(err); got != codes.Unavailable {
 		t.Fatalf("code = %v, want Unavailable (%v)", got, err)
 	}
+	if n := strings.Count(err.Error(), "baton-sentinel-one:"); n != 1 {
+		t.Fatalf("prefix count = %d, want 1: %v", n, err)
+	}
 }
 
 func TestCreateAccountValidation(t *testing.T) {
@@ -168,6 +172,9 @@ func TestDeleteUser(t *testing.T) {
 	_, err := ub.Delete(ctx, &v2.ResourceId{ResourceType: resourceTypeUser.Id, Resource: "1"}, nil)
 	if status.Code(err) != codes.NotFound {
 		t.Fatalf("second delete: got %v, want NotFound", err)
+	}
+	if n := strings.Count(err.Error(), "baton-sentinel-one:"); n != 1 {
+		t.Fatalf("prefix count = %d, want 1: %v", n, err)
 	}
 
 	if _, err := ub.Delete(ctx, &v2.ResourceId{ResourceType: resourceTypeUser.Id, Resource: "1/../2"}, nil); status.Code(err) != codes.InvalidArgument {
