@@ -216,8 +216,9 @@ stringData:
   # Optional: include if you want C1 to provision access using this connector
   BATON_PROVISIONING: "true"
 
-  # Optional: sync roles held on each account and site as role assignments
-  BATON_USE_RBAC: "true"
+  # Optional: sync roles held on each account and site as role assignments.
+  # Uncomment to switch to the role assignment model; the legacy role grants and their history end.
+  # BATON_USE_RBAC: "true"
 ```
 
 Run `--help` to see all available configuration flags and environment variables.

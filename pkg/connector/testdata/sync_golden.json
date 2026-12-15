@@ -17,6 +17,13 @@
         ]
       },
       {
+        "display_name": "Role Assignment",
+        "id": "role_assignment",
+        "traits": [
+          "TRAIT_SCOPE_BINDING"
+        ]
+      },
+      {
         "annotations": [
           {
             "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
@@ -201,6 +208,14 @@
     "call": "ListResources",
     "resource_type_id": "role",
     "request_page_token": "{\"bag\":\"{\\\"states\\\":[],\\\"current_state\\\":{\\\"token\\\":\\\"c2\\\",\\\"type\\\":\\\"user\\\"}}\",\"seen\":[\"r-admin\",\"r-custom\",\"r-viewer\"]}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "role_assignment",
+    "request_page_token": "",
     "next_page_token": "",
     "annotations": [],
     "items": []
