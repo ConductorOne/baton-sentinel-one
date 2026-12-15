@@ -10,8 +10,6 @@ import (
 	"github.com/conductorone/baton-sdk/pkg/config"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/connectorrunner"
-	"github.com/grpc-ecosystem/go-grpc-middleware/logging/zap/ctxzap"
-	"go.uber.org/zap"
 )
 
 var version = "dev"
@@ -31,8 +29,6 @@ func main() {
 }
 
 func newConnector(ctx context.Context, c *cfg.Sentinelone, _ *cli.ConnectorOpts) (connectorbuilder.ConnectorBuilderV2, []connectorbuilder.Opt, error) {
-	l := ctxzap.Extract(ctx)
-
 	baseURL := c.ManagementConsoleUrl
 	if c.BaseUrl != "" {
 		baseURL = c.BaseUrl
@@ -40,7 +36,6 @@ func newConnector(ctx context.Context, c *cfg.Sentinelone, _ *cli.ConnectorOpts)
 
 	sentineloneConnector, err := connector.New(ctx, baseURL, c.ApiToken)
 	if err != nil {
-		l.Error("error creating connector", zap.Error(err))
 		return nil, nil, fmt.Errorf("baton-sentinel-one: failed to create connector: %w", err)
 	}
 
