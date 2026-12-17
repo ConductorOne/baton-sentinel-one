@@ -5,15 +5,26 @@ import (
 	"fmt"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
+	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/pagination"
 	ent "github.com/conductorone/baton-sdk/pkg/types/entitlement"
 	grant "github.com/conductorone/baton-sdk/pkg/types/grant"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"github.com/conductorone/baton-sentinel-one/pkg/sentinelone"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
-var _ connectorbuilder.ResourceSyncerV2 = (*roleAssignmentResourceType)(nil)
+var (
+	_ connectorbuilder.ResourceSyncerV2             = (*roleAssignmentResourceType)(nil)
+	_ connectorbuilder.ResourceProvisionerV2Limited = (*roleAssignmentResourceType)(nil)
+)
+
+// errRoleAssignmentsDisabled is returned by Grant and Revoke when use-rbac is off: the type stays
+// registered so the resource type set is stable, but it must not change roles in that mode.
+var errRoleAssignmentsDisabled = status.Error(codes.FailedPrecondition,
+	"baton-sentinel-one: role assignments are disabled; enable use-rbac to grant or revoke them")
 
 // ConductorOne uses this exact slug when it requests a role on a scope.
 const roleAssignmentEntitlement = "assigned"
@@ -63,15 +74,6 @@ func rolesOnScope(scopeRoles []sentinelone.Role, scopeID string) []sentinelone.R
 		}
 	}
 	return rv
-}
-
-func hasRoleOnScope(scopeRoles []sentinelone.Role, scopeID, roleID string) bool {
-	for _, sr := range rolesOnScope(scopeRoles, scopeID) {
-		if sr.RoleID == roleID {
-			return true
-		}
-	}
-	return false
 }
 
 // scopeName reads the scope's name from a scopeRoles entry (accountName or siteName), falling back to its ID.
@@ -247,7 +249,7 @@ func (r *roleAssignmentResourceType) Grants(ctx context.Context, resource *v2.Re
 			return nil, nil, err
 		}
 		for _, u := range users {
-			if hasRoleOnScope(u.ScopeRoles, scope.Resource, roleID) {
+			if hasScopeRole(u.ScopeRoles, scope.Resource, roleID) {
 				rv = append(rv, grant.NewGrant(resource, roleAssignmentEntitlement, &v2.ResourceId{ResourceType: resourceTypeUser.Id, Resource: u.ID}))
 			}
 		}
@@ -265,7 +267,7 @@ func (r *roleAssignmentResourceType) Grants(ctx context.Context, resource *v2.Re
 			return nil, nil, err
 		}
 		for _, su := range serviceUsers {
-			if hasRoleOnScope(su.ScopeRoles, scope.Resource, roleID) {
+			if hasScopeRole(su.ScopeRoles, scope.Resource, roleID) {
 				rv = append(rv, grant.NewGrant(resource, roleAssignmentEntitlement, &v2.ResourceId{ResourceType: resourceTypeServiceUser.Id, Resource: su.ID}))
 			}
 		}
@@ -280,6 +282,48 @@ func (r *roleAssignmentResourceType) Grants(ctx context.Context, resource *v2.Re
 	}
 
 	return rv, &rs.SyncOpResults{NextPageToken: pageToken}, nil
+}
+
+// Grant sets the binding's role on the binding's account or site for a console user.
+func (r *roleAssignmentResourceType) Grant(ctx context.Context, principal *v2.Resource, entitlement *v2.Entitlement) ([]*v2.Grant, annotations.Annotations, error) {
+	if !r.enabled {
+		return nil, nil, errRoleAssignmentsDisabled
+	}
+	target, err := resolveRoleAssignmentTarget(principal, entitlement)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	alreadyGranted, err := grantScopeRole(ctx, r.client, target)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	grants := []*v2.Grant{grant.NewGrant(entitlement.GetResource(), roleAssignmentEntitlement, principal.GetId())}
+	if alreadyGranted {
+		return grants, annotations.New(&v2.GrantAlreadyExists{}), nil
+	}
+	return grants, nil, nil
+}
+
+// Revoke removes the binding's role on the binding's account or site from a console user.
+func (r *roleAssignmentResourceType) Revoke(ctx context.Context, g *v2.Grant) (annotations.Annotations, error) {
+	if !r.enabled {
+		return nil, errRoleAssignmentsDisabled
+	}
+	target, err := resolveRoleAssignmentTarget(g.GetPrincipal(), g.GetEntitlement())
+	if err != nil {
+		return nil, err
+	}
+
+	alreadyRevoked, err := revokeScopeRole(ctx, r.client, target)
+	if err != nil {
+		return nil, err
+	}
+	if alreadyRevoked {
+		return annotations.New(&v2.GrantAlreadyRevoked{}), nil
+	}
+	return nil, nil
 }
 
 func roleAssignmentBuilder(client *sentinelone.Client, enabled bool) *roleAssignmentResourceType {
