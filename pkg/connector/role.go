@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
-	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/pagination"
 	ent "github.com/conductorone/baton-sdk/pkg/types/entitlement"
@@ -14,11 +13,12 @@ import (
 	"github.com/conductorone/baton-sentinel-one/pkg/sentinelone"
 )
 
-var _ connectorbuilder.ResourceSyncer = (*roleResourceType)(nil)
+var _ connectorbuilder.ResourceSyncerV2 = (*roleResourceType)(nil)
 
 type roleResourceType struct {
 	resourceType *v2.ResourceType
 	client       *sentinelone.Client
+	useRBAC      bool
 }
 
 const (
@@ -38,15 +38,23 @@ func (r *roleResourceType) ResourceType(_ context.Context) *v2.ResourceType {
 }
 
 // Create a new connector resource for an SentinelOne Role.
-func roleResource(ctx context.Context, role *sentinelone.Role) (*v2.Resource, error) {
+func roleResource(ctx context.Context, role *sentinelone.Role, useRBAC bool) (*v2.Resource, error) {
 	var name string
 	var id string
 
-	// scope roles and predefined roles have different fields
-	if role.RoleName != "" && role.RoleID != "" {
+	// In scopeRoles entries "id" is the account/site, so in RBAC mode roleId wins whenever it is set.
+	// Legacy mode keeps the original rule so existing role IDs do not change.
+	switch {
+	case useRBAC && role.RoleID != "":
 		id = role.RoleID
 		name = role.RoleName
-	} else {
+		if name == "" {
+			name = role.RoleID
+		}
+	case role.RoleName != "" && role.RoleID != "":
+		id = role.RoleID
+		name = role.RoleName
+	default:
 		id = role.ID
 		name = role.Name
 	}
@@ -73,10 +81,10 @@ func roleResource(ctx context.Context, role *sentinelone.Role) (*v2.Resource, er
 	return resource, nil
 }
 
-func (r *roleResourceType) List(ctx context.Context, parentId *v2.ResourceId, pToken *pagination.Token) ([]*v2.Resource, string, annotations.Annotations, error) {
-	bag, page, err := parsePageToken(pToken.Token, &v2.ResourceId{ResourceType: resourceTypeRole.Id})
+func (r *roleResourceType) List(ctx context.Context, parentId *v2.ResourceId, opts rs.SyncOpAttrs) ([]*v2.Resource, *rs.SyncOpResults, error) {
+	bag, page, seen, err := parseSeenPageToken(opts.PageToken.Token, &v2.ResourceId{ResourceType: resourceTypeRole.Id})
 	if err != nil {
-		return nil, "", nil, err
+		return nil, nil, err
 	}
 
 	var allRoles []sentinelone.Role
@@ -86,12 +94,12 @@ func (r *roleResourceType) List(ctx context.Context, parentId *v2.ResourceId, pT
 			cursor: page,
 		})
 		if err != nil {
-			return nil, "", nil, fmt.Errorf("failed to list predefined roles: %w", err)
+			return nil, nil, fmt.Errorf("failed to list predefined roles: %w", err)
 		}
 
 		paginationErr := bag.Next(nextCursor)
 		if paginationErr != nil {
-			return nil, "", nil, paginationErr
+			return nil, nil, paginationErr
 		}
 
 		allRoles = append(allRoles, predefinedRoles...)
@@ -113,12 +121,12 @@ func (r *roleResourceType) List(ctx context.Context, parentId *v2.ResourceId, pT
 			cursor: page,
 		})
 		if err != nil {
-			return nil, "", nil, fmt.Errorf("failed to get users for custom roles: %w", err)
+			return nil, nil, fmt.Errorf("failed to get users for custom roles: %w", err)
 		}
 
 		paginationErr := bag.Next(nextCursor)
 		if paginationErr != nil {
-			return nil, "", nil, paginationErr
+			return nil, nil, paginationErr
 		}
 
 		for _, user := range users {
@@ -133,12 +141,12 @@ func (r *roleResourceType) List(ctx context.Context, parentId *v2.ResourceId, pT
 		})
 
 		if err != nil {
-			return nil, "", nil, fmt.Errorf("failed to get service users for custom roles: %w", err)
+			return nil, nil, fmt.Errorf("failed to get service users for custom roles: %w", err)
 		}
 
 		paginationErr := bag.Next(nextCursor)
 		if paginationErr != nil {
-			return nil, "", nil, paginationErr
+			return nil, nil, paginationErr
 		}
 
 		for _, serviceUser := range serviceUsers {
@@ -148,29 +156,34 @@ func (r *roleResourceType) List(ctx context.Context, parentId *v2.ResourceId, pT
 		}
 
 	default:
-		return nil, "", nil, fmt.Errorf("unexpected resource type while fetching roles")
+		return nil, nil, fmt.Errorf("unexpected resource type while fetching roles")
 	}
 
+	// Roles come from several sources and every holder repeats them, so emit each role ID once.
 	var rv []*v2.Resource
 	for _, role := range allRoles {
 		roleCopy := role
-		rr, err := roleResource(ctx, &roleCopy)
+		rr, err := roleResource(ctx, &roleCopy, r.useRBAC)
 		if err != nil {
-			return nil, "", nil, err
+			return nil, nil, err
 		}
 
+		if _, ok := seen[rr.Id.Resource]; ok {
+			continue
+		}
+		seen[rr.Id.Resource] = struct{}{}
 		rv = append(rv, rr)
 	}
 
-	pageToken, err := bag.Marshal()
+	pageToken, err := marshalSeenPageToken(bag, seen)
 	if err != nil {
-		return nil, "", nil, err
+		return nil, nil, err
 	}
 
-	return rv, pageToken, nil, nil
+	return rv, &rs.SyncOpResults{NextPageToken: pageToken}, nil
 }
 
-func (r *roleResourceType) Entitlements(ctx context.Context, resource *v2.Resource, _ *pagination.Token) ([]*v2.Entitlement, string, annotations.Annotations, error) {
+func (r *roleResourceType) Entitlements(ctx context.Context, resource *v2.Resource, _ rs.SyncOpAttrs) ([]*v2.Entitlement, *rs.SyncOpResults, error) {
 	var rv []*v2.Entitlement
 	var assignmentEntitlement *v2.Entitlement
 	for _, membership := range memberships {
@@ -187,13 +200,13 @@ func (r *roleResourceType) Entitlements(ctx context.Context, resource *v2.Resour
 		rv = append(rv, assignmentEntitlement)
 	}
 
-	return rv, "", nil, nil
+	return rv, &rs.SyncOpResults{}, nil
 }
 
-func (r *roleResourceType) Grants(ctx context.Context, resource *v2.Resource, pToken *pagination.Token) ([]*v2.Grant, string, annotations.Annotations, error) {
-	bag, page, err := parsePageToken(pToken.Token, &v2.ResourceId{ResourceType: resourceTypeRole.Id})
+func (r *roleResourceType) Grants(ctx context.Context, resource *v2.Resource, opts rs.SyncOpAttrs) ([]*v2.Grant, *rs.SyncOpResults, error) {
+	bag, page, err := parsePageToken(opts.PageToken.Token, &v2.ResourceId{ResourceType: resourceTypeRole.Id})
 	if err != nil {
-		return nil, "", nil, err
+		return nil, nil, err
 	}
 
 	var rv []*v2.Grant
@@ -213,19 +226,19 @@ func (r *roleResourceType) Grants(ctx context.Context, resource *v2.Resource, pT
 			cursor:      page,
 		})
 		if err != nil {
-			return nil, "", nil, fmt.Errorf("failed to list users for role %s: %w", resource.Id.Resource, err)
+			return nil, nil, fmt.Errorf("failed to list users for role %s: %w", resource.Id.Resource, err)
 		}
 
 		paginationErr := bag.Next(nextCursor)
 		if paginationErr != nil {
-			return nil, "", nil, paginationErr
+			return nil, nil, paginationErr
 		}
 
 		for _, roleUser := range roleUsers {
 			roleUserCopy := roleUser
 			ur, err := userResource(&roleUserCopy, resource.Id)
 			if err != nil {
-				return nil, "", nil, fmt.Errorf("error creating user resource for role %s: %w", resource.Id.Resource, err)
+				return nil, nil, fmt.Errorf("error creating user resource for role %s: %w", resource.Id.Resource, err)
 			}
 			rv = append(rv, grant.NewGrant(resource, memberships[roleUser.Scope], ur.Id))
 		}
@@ -236,38 +249,39 @@ func (r *roleResourceType) Grants(ctx context.Context, resource *v2.Resource, pT
 			cursor:      page,
 		})
 		if err != nil {
-			return nil, "", nil, fmt.Errorf("failed to list service users for role %s: %w", resource.Id.Resource, err)
+			return nil, nil, fmt.Errorf("failed to list service users for role %s: %w", resource.Id.Resource, err)
 		}
 
 		paginationErr := bag.Next(nextCursor)
 		if paginationErr != nil {
-			return nil, "", nil, paginationErr
+			return nil, nil, paginationErr
 		}
 
 		for _, roleServiceUser := range roleServiceUsers {
 			roleServiceUserCopy := roleServiceUser
 			sur, err := serviceUserResource(&roleServiceUserCopy, resource.Id)
 			if err != nil {
-				return nil, "", nil, fmt.Errorf("error creating service user resource for role %s: %w", resource.Id.Resource, err)
+				return nil, nil, fmt.Errorf("error creating service user resource for role %s: %w", resource.Id.Resource, err)
 			}
 			rv = append(rv, grant.NewGrant(resource, memberships[roleServiceUser.Scope], sur.Id))
 		}
 
 	default:
-		return nil, "", nil, fmt.Errorf("unexpected resource type while fetching grants for a role")
+		return nil, nil, fmt.Errorf("unexpected resource type while fetching grants for a role")
 	}
 
 	pageToken, err := bag.Marshal()
 	if err != nil {
-		return nil, "", nil, err
+		return nil, nil, err
 	}
 
-	return rv, pageToken, nil, nil
+	return rv, &rs.SyncOpResults{NextPageToken: pageToken}, nil
 }
 
-func roleBuilder(client *sentinelone.Client) *roleResourceType {
+func roleBuilder(client *sentinelone.Client, useRBAC bool) *roleResourceType {
 	return &roleResourceType{
-		resourceType: resourceTypeRole,
+		resourceType: roleResourceTypeFor(useRBAC),
 		client:       client,
+		useRBAC:      useRBAC,
 	}
 }

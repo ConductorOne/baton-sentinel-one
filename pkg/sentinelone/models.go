@@ -34,6 +34,7 @@ type Site struct {
 // Combination of predefined role and scope role.
 type Role struct {
 	AccountName string `json:"accountName,omitempty"`
+	SiteName    string `json:"siteName,omitempty"`
 	RoleName    string `json:"roleName,omitempty"`
 	RoleID      string `json:"roleId,omitempty"`
 	ID          string `json:"id"`
