@@ -3,16 +3,13 @@ package main
 import (
 	"context"
 	"fmt"
-	"os"
 
 	cfg "github.com/conductorone/baton-sentinel-one/pkg/config"
 	"github.com/conductorone/baton-sentinel-one/pkg/connector"
+	"github.com/conductorone/baton-sdk/pkg/cli"
 	"github.com/conductorone/baton-sdk/pkg/config"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/connectorrunner"
-	"github.com/conductorone/baton-sdk/pkg/types"
-	"github.com/grpc-ecosystem/go-grpc-middleware/logging/zap/ctxzap"
-	"go.uber.org/zap"
 )
 
 var version = "dev"
@@ -20,30 +17,18 @@ var version = "dev"
 func main() {
 	ctx := context.Background()
 
-	_, cmd, err := config.DefineConfiguration(
+	config.RunConnector(
 		ctx,
 		"baton-sentinel-one",
-		getConnector,
+		version,
 		cfg.Config,
-		connectorrunner.WithDefaultCapabilitiesConnectorBuilder(&connector.SentinelOne{}),
+		newConnector,
+		connectorrunner.WithDefaultCapabilitiesConnectorBuilderV2(&connector.SentinelOne{}),
+		connectorrunner.WithSessionStoreEnabled(),
 	)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err.Error())
-		os.Exit(1)
-	}
-
-	cmd.Version = version
-
-	err = cmd.Execute()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err.Error())
-		os.Exit(1)
-	}
 }
 
-func getConnector(ctx context.Context, c *cfg.Sentinelone) (types.ConnectorServer, error) {
-	l := ctxzap.Extract(ctx)
-
+func newConnector(ctx context.Context, c *cfg.Sentinelone, _ *cli.ConnectorOpts) (connectorbuilder.ConnectorBuilderV2, []connectorbuilder.Opt, error) {
 	baseURL := c.ManagementConsoleUrl
 	if c.BaseUrl != "" {
 		baseURL = c.BaseUrl
@@ -51,15 +36,8 @@ func getConnector(ctx context.Context, c *cfg.Sentinelone) (types.ConnectorServe
 
 	sentineloneConnector, err := connector.New(ctx, baseURL, c.ApiToken)
 	if err != nil {
-		l.Error("error creating connector", zap.Error(err))
-		return nil, err
+		return nil, nil, fmt.Errorf("baton-sentinel-one: failed to create connector: %w", err)
 	}
 
-	conn, err := connectorbuilder.NewConnector(ctx, sentineloneConnector)
-	if err != nil {
-		l.Error("error creating connector", zap.Error(err))
-		return nil, err
-	}
-
-	return conn, nil
+	return sentineloneConnector, nil, nil
 }

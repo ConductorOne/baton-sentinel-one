@@ -54,8 +54,10 @@ var (
 	}
 )
 
-func (s *SentinelOne) ResourceSyncers(ctx context.Context) []connectorbuilder.ResourceSyncer {
-	return []connectorbuilder.ResourceSyncer{
+var _ connectorbuilder.ConnectorBuilderV2 = (*SentinelOne)(nil)
+
+func (s *SentinelOne) ResourceSyncers(ctx context.Context) []connectorbuilder.ResourceSyncerV2 {
+	return []connectorbuilder.ResourceSyncerV2{
 		accountBuilder(s.client),
 		userBuilder(s.client),
 		serviceUserBuilder(s.client),
