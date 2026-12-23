@@ -4,14 +4,12 @@ import (
 	"context"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
-	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
-	"github.com/conductorone/baton-sdk/pkg/pagination"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"github.com/conductorone/baton-sentinel-one/pkg/sentinelone"
 )
 
-var _ connectorbuilder.ResourceSyncer = (*serviceUserResourceType)(nil)
+var _ connectorbuilder.ResourceSyncerV2 = (*serviceUserResourceType)(nil)
 
 type serviceUserResourceType struct {
 	resourceType *v2.ResourceType
@@ -52,47 +50,51 @@ func serviceUserResource(serviceUser *sentinelone.ServiceUser, parentResourceID 
 	return ret, nil
 }
 
-func (s *serviceUserResourceType) List(ctx context.Context, parentId *v2.ResourceId, pToken *pagination.Token) ([]*v2.Resource, string, annotations.Annotations, error) {
-	if parentId == nil {
-		return nil, "", nil, nil
+// List follows the same parent rules as user List: account-scoped service users under their accounts,
+// all others once at the top level.
+func (s *serviceUserResourceType) List(ctx context.Context, parentId *v2.ResourceId, opts rs.SyncOpAttrs) ([]*v2.Resource, *rs.SyncOpResults, error) {
+	bag, page, err := parsePageToken(opts.PageToken.Token, &v2.ResourceId{ResourceType: resourceTypeServiceUser.Id})
+	if err != nil {
+		return nil, nil, err
 	}
 
-	bag, page, err := parsePageToken(pToken.Token, &v2.ResourceId{ResourceType: resourceTypeServiceUser.Id})
-	if err != nil {
-		return nil, "", nil, err
+	params := sentinelone.ParamsMap{cursor: page}
+	if parentId != nil {
+		params[accountsFilter] = parentId.Resource
 	}
 
-	users, nextCursor, err := s.client.GetServiceUsers(ctx, sentinelone.ParamsMap{
-		cursor: page,
-	})
+	users, nextCursor, err := s.client.GetServiceUsers(ctx, params)
 	if err != nil {
-		return nil, "", nil, err
+		return nil, nil, err
 	}
 
 	pageToken, err := bag.NextToken(nextCursor)
 	if err != nil {
-		return nil, "", nil, err
+		return nil, nil, err
 	}
 
 	var rv []*v2.Resource
 	for _, serviceUser := range users {
+		if !belongsToListParent(serviceUser.Scope, parentId) {
+			continue
+		}
 		serviceUserCopy := serviceUser
 		sur, err := serviceUserResource(&serviceUserCopy, parentId)
 		if err != nil {
-			return nil, "", nil, err
+			return nil, nil, err
 		}
 		rv = append(rv, sur)
 	}
 
-	return rv, pageToken, nil, nil
+	return rv, &rs.SyncOpResults{NextPageToken: pageToken}, nil
 }
 
-func (s *serviceUserResourceType) Entitlements(_ context.Context, _ *v2.Resource, _ *pagination.Token) ([]*v2.Entitlement, string, annotations.Annotations, error) {
-	return nil, "", nil, nil
+func (s *serviceUserResourceType) Entitlements(_ context.Context, _ *v2.Resource, _ rs.SyncOpAttrs) ([]*v2.Entitlement, *rs.SyncOpResults, error) {
+	return nil, &rs.SyncOpResults{}, nil
 }
 
-func (s *serviceUserResourceType) Grants(_ context.Context, _ *v2.Resource, _ *pagination.Token) ([]*v2.Grant, string, annotations.Annotations, error) {
-	return nil, "", nil, nil
+func (s *serviceUserResourceType) Grants(_ context.Context, _ *v2.Resource, _ rs.SyncOpAttrs) ([]*v2.Grant, *rs.SyncOpResults, error) {
+	return nil, &rs.SyncOpResults{}, nil
 }
 
 func serviceUserBuilder(client *sentinelone.Client) *serviceUserResourceType {

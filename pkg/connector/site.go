@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
-	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/pagination"
 	ent "github.com/conductorone/baton-sdk/pkg/types/entitlement"
@@ -14,7 +13,7 @@ import (
 	"github.com/conductorone/baton-sentinel-one/pkg/sentinelone"
 )
 
-var _ connectorbuilder.ResourceSyncer = (*siteResourceType)(nil)
+var _ connectorbuilder.ResourceSyncerV2 = (*siteResourceType)(nil)
 
 type siteResourceType struct {
 	resourceType *v2.ResourceType
@@ -42,26 +41,26 @@ func siteResource(site *sentinelone.Site, parentResourceID *v2.ResourceId) (*v2.
 	return resource, nil
 }
 
-func (s *siteResourceType) List(ctx context.Context, parentId *v2.ResourceId, pToken *pagination.Token) ([]*v2.Resource, string, annotations.Annotations, error) {
+func (s *siteResourceType) List(ctx context.Context, parentId *v2.ResourceId, opts rs.SyncOpAttrs) ([]*v2.Resource, *rs.SyncOpResults, error) {
 	if parentId == nil {
-		return nil, "", nil, nil
+		return nil, &rs.SyncOpResults{}, nil
 	}
 
-	bag, page, err := parsePageToken(pToken.Token, &v2.ResourceId{ResourceType: resourceTypeSite.Id})
+	bag, page, err := parsePageToken(opts.PageToken.Token, &v2.ResourceId{ResourceType: resourceTypeSite.Id})
 	if err != nil {
-		return nil, "", nil, err
+		return nil, nil, err
 	}
 
 	sites, nextCursor, err := s.client.GetSites(ctx, sentinelone.ParamsMap{
 		cursor: page,
 	})
 	if err != nil {
-		return nil, "", nil, fmt.Errorf("failed to list sites: %w", err)
+		return nil, nil, fmt.Errorf("failed to list sites: %w", err)
 	}
 
 	pageToken, err := bag.NextToken(nextCursor)
 	if err != nil {
-		return nil, "", nil, err
+		return nil, nil, err
 	}
 
 	var rv []*v2.Resource
@@ -70,16 +69,16 @@ func (s *siteResourceType) List(ctx context.Context, parentId *v2.ResourceId, pT
 		sr, err := siteResource(&siteCopy, parentId)
 
 		if err != nil {
-			return nil, "", nil, err
+			return nil, nil, err
 		}
 
 		rv = append(rv, sr)
 	}
 
-	return rv, pageToken, nil, nil
+	return rv, &rs.SyncOpResults{NextPageToken: pageToken}, nil
 }
 
-func (s *siteResourceType) Entitlements(ctx context.Context, resource *v2.Resource, _ *pagination.Token) ([]*v2.Entitlement, string, annotations.Annotations, error) {
+func (s *siteResourceType) Entitlements(ctx context.Context, resource *v2.Resource, _ rs.SyncOpAttrs) ([]*v2.Entitlement, *rs.SyncOpResults, error) {
 	var rv []*v2.Entitlement
 
 	assignmentOptions := []ent.EntitlementOption{
@@ -94,13 +93,13 @@ func (s *siteResourceType) Entitlements(ctx context.Context, resource *v2.Resour
 		assignmentOptions...,
 	))
 
-	return rv, "", nil, nil
+	return rv, &rs.SyncOpResults{}, nil
 }
 
-func (s *siteResourceType) Grants(ctx context.Context, resource *v2.Resource, pToken *pagination.Token) ([]*v2.Grant, string, annotations.Annotations, error) {
-	bag, page, err := parsePageToken(pToken.Token, &v2.ResourceId{ResourceType: resourceTypeSite.Id})
+func (s *siteResourceType) Grants(ctx context.Context, resource *v2.Resource, opts rs.SyncOpAttrs) ([]*v2.Grant, *rs.SyncOpResults, error) {
+	bag, page, err := parsePageToken(opts.PageToken.Token, &v2.ResourceId{ResourceType: resourceTypeSite.Id})
 	if err != nil {
-		return nil, "", nil, err
+		return nil, nil, err
 	}
 
 	var rv []*v2.Grant
@@ -120,19 +119,19 @@ func (s *siteResourceType) Grants(ctx context.Context, resource *v2.Resource, pT
 			cursor:      page,
 		})
 		if err != nil {
-			return nil, "", nil, fmt.Errorf("failed to list users for site %s: %w", resource.Id.Resource, err)
+			return nil, nil, fmt.Errorf("failed to list users for site %s: %w", resource.Id.Resource, err)
 		}
 
 		paginationErr := bag.Next(nextCursor)
 		if paginationErr != nil {
-			return nil, "", nil, paginationErr
+			return nil, nil, paginationErr
 		}
 
 		for _, siteUser := range siteUsers {
 			siteUserCopy := siteUser
 			ur, err := userResource(&siteUserCopy, resource.Id)
 			if err != nil {
-				return nil, "", nil, fmt.Errorf("error creating user resource for site %s: %w", resource.Id.Resource, err)
+				return nil, nil, fmt.Errorf("error creating user resource for site %s: %w", resource.Id.Resource, err)
 			}
 
 			gr := grant.NewGrant(resource, siteMembership, ur.Id)
@@ -145,19 +144,19 @@ func (s *siteResourceType) Grants(ctx context.Context, resource *v2.Resource, pT
 			cursor:      page,
 		})
 		if err != nil {
-			return nil, "", nil, fmt.Errorf("failed to list service users for site %s: %w", resource.Id.Resource, err)
+			return nil, nil, fmt.Errorf("failed to list service users for site %s: %w", resource.Id.Resource, err)
 		}
 
 		paginationErr := bag.Next(nextCursor)
 		if paginationErr != nil {
-			return nil, "", nil, paginationErr
+			return nil, nil, paginationErr
 		}
 
 		for _, siteServiceUser := range siteServiceUsers {
 			siteServiceUserCopy := siteServiceUser
 			ur, err := serviceUserResource(&siteServiceUserCopy, resource.Id)
 			if err != nil {
-				return nil, "", nil, fmt.Errorf("error creating service user resource for site %s: %w", resource.Id.Resource, err)
+				return nil, nil, fmt.Errorf("error creating service user resource for site %s: %w", resource.Id.Resource, err)
 			}
 
 			gr := grant.NewGrant(resource, siteMembership, ur.Id)
@@ -165,15 +164,15 @@ func (s *siteResourceType) Grants(ctx context.Context, resource *v2.Resource, pT
 		}
 
 	default:
-		return nil, "", nil, fmt.Errorf("unexpected resource type while fetching grants for a site")
+		return nil, nil, fmt.Errorf("unexpected resource type while fetching grants for a site")
 	}
 
 	pageToken, err := bag.Marshal()
 	if err != nil {
-		return nil, "", nil, err
+		return nil, nil, err
 	}
 
-	return rv, pageToken, nil, nil
+	return rv, &rs.SyncOpResults{NextPageToken: pageToken}, nil
 }
 
 func siteBuilder(client *sentinelone.Client) *siteResourceType {

@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
-	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/pagination"
 	ent "github.com/conductorone/baton-sdk/pkg/types/entitlement"
@@ -14,7 +13,7 @@ import (
 	"github.com/conductorone/baton-sentinel-one/pkg/sentinelone"
 )
 
-var _ connectorbuilder.ResourceSyncer = (*accountResourceType)(nil)
+var _ connectorbuilder.ResourceSyncerV2 = (*accountResourceType)(nil)
 
 const accountMembership = "member"
 
@@ -46,22 +45,22 @@ func accountResource(account *sentinelone.Account) (*v2.Resource, error) {
 	return ret, nil
 }
 
-func (a *accountResourceType) List(ctx context.Context, _ *v2.ResourceId, pToken *pagination.Token) ([]*v2.Resource, string, annotations.Annotations, error) {
-	bag, page, err := parsePageToken(pToken.Token, &v2.ResourceId{ResourceType: resourceTypeAccount.Id})
+func (a *accountResourceType) List(ctx context.Context, _ *v2.ResourceId, opts rs.SyncOpAttrs) ([]*v2.Resource, *rs.SyncOpResults, error) {
+	bag, page, err := parsePageToken(opts.PageToken.Token, &v2.ResourceId{ResourceType: resourceTypeAccount.Id})
 	if err != nil {
-		return nil, "", nil, err
+		return nil, nil, err
 	}
 
 	accounts, nextPage, err := a.client.GetAccounts(ctx, sentinelone.ParamsMap{
 		cursor: page,
 	})
 	if err != nil {
-		return nil, "", nil, err
+		return nil, nil, err
 	}
 
 	pageToken, err := bag.NextToken(nextPage)
 	if err != nil {
-		return nil, "", nil, err
+		return nil, nil, err
 	}
 
 	var rv []*v2.Resource
@@ -69,15 +68,15 @@ func (a *accountResourceType) List(ctx context.Context, _ *v2.ResourceId, pToken
 		accountCopy := account
 		ur, err := accountResource(&accountCopy)
 		if err != nil {
-			return nil, "", nil, err
+			return nil, nil, err
 		}
 		rv = append(rv, ur)
 	}
 
-	return rv, pageToken, nil, nil
+	return rv, &rs.SyncOpResults{NextPageToken: pageToken}, nil
 }
 
-func (a *accountResourceType) Entitlements(_ context.Context, resource *v2.Resource, _ *pagination.Token) ([]*v2.Entitlement, string, annotations.Annotations, error) {
+func (a *accountResourceType) Entitlements(_ context.Context, resource *v2.Resource, _ rs.SyncOpAttrs) ([]*v2.Entitlement, *rs.SyncOpResults, error) {
 	var rv []*v2.Entitlement
 
 	assignmentOptions := []ent.EntitlementOption{
@@ -92,13 +91,13 @@ func (a *accountResourceType) Entitlements(_ context.Context, resource *v2.Resou
 		assignmentOptions...,
 	))
 
-	return rv, "", nil, nil
+	return rv, &rs.SyncOpResults{}, nil
 }
 
-func (a *accountResourceType) Grants(ctx context.Context, resource *v2.Resource, pToken *pagination.Token) ([]*v2.Grant, string, annotations.Annotations, error) {
-	bag, page, err := parsePageToken(pToken.Token, &v2.ResourceId{ResourceType: resourceTypeAccount.Id})
+func (a *accountResourceType) Grants(ctx context.Context, resource *v2.Resource, opts rs.SyncOpAttrs) ([]*v2.Grant, *rs.SyncOpResults, error) {
+	bag, page, err := parsePageToken(opts.PageToken.Token, &v2.ResourceId{ResourceType: resourceTypeAccount.Id})
 	if err != nil {
-		return nil, "", nil, err
+		return nil, nil, err
 	}
 
 	var rv []*v2.Grant
@@ -121,19 +120,19 @@ func (a *accountResourceType) Grants(ctx context.Context, resource *v2.Resource,
 			cursor:         page,
 		})
 		if err != nil {
-			return nil, "", nil, fmt.Errorf("failed to list users for account %s: %w", resource.Id.Resource, err)
+			return nil, nil, fmt.Errorf("failed to list users for account %s: %w", resource.Id.Resource, err)
 		}
 
 		paginationErr := bag.Next(nextCursor)
 		if paginationErr != nil {
-			return nil, "", nil, paginationErr
+			return nil, nil, paginationErr
 		}
 
 		for _, accountUser := range accountUsers {
 			accountUserCopy := accountUser
 			ur, err := userResource(&accountUserCopy, resource.Id)
 			if err != nil {
-				return nil, "", nil, fmt.Errorf("error creating user resource for account %s: %w", resource.Id.Resource, err)
+				return nil, nil, fmt.Errorf("error creating user resource for account %s: %w", resource.Id.Resource, err)
 			}
 			rv = append(rv, grant.NewGrant(resource, accountMembership, ur.Id))
 		}
@@ -144,19 +143,19 @@ func (a *accountResourceType) Grants(ctx context.Context, resource *v2.Resource,
 			cursor:         page,
 		})
 		if err != nil {
-			return nil, "", nil, fmt.Errorf("failed to list service users for account %s: %w", resource.Id.Resource, err)
+			return nil, nil, fmt.Errorf("failed to list service users for account %s: %w", resource.Id.Resource, err)
 		}
 
 		paginationErr := bag.Next(nextCursor)
 		if paginationErr != nil {
-			return nil, "", nil, paginationErr
+			return nil, nil, paginationErr
 		}
 
 		for _, accountServiceUser := range accountServiceUsers {
 			accountServiceUserCopy := accountServiceUser
 			sur, err := serviceUserResource(&accountServiceUserCopy, resource.Id)
 			if err != nil {
-				return nil, "", nil, fmt.Errorf("error creating service user resource for account %s: %w", resource.Id.Resource, err)
+				return nil, nil, fmt.Errorf("error creating service user resource for account %s: %w", resource.Id.Resource, err)
 			}
 
 			rv = append(rv, grant.NewGrant(resource, accountMembership, sur.Id))
@@ -168,32 +167,32 @@ func (a *accountResourceType) Grants(ctx context.Context, resource *v2.Resource,
 			cursor:         page,
 		})
 		if err != nil {
-			return nil, "", nil, fmt.Errorf("failed to list sites for account %s: %w", resource.Id.Resource, err)
+			return nil, nil, fmt.Errorf("failed to list sites for account %s: %w", resource.Id.Resource, err)
 		}
 
 		paginationErr := bag.Next(nextCursor)
 		if paginationErr != nil {
-			return nil, "", nil, paginationErr
+			return nil, nil, paginationErr
 		}
 
 		for _, accountSite := range accountSites {
 			accountSiteCopy := accountSite
 			sr, err := siteResource(&accountSiteCopy, resource.Id)
 			if err != nil {
-				return nil, "", nil, fmt.Errorf("error creating site resource for account %s: %w", resource.Id.Resource, err)
+				return nil, nil, fmt.Errorf("error creating site resource for account %s: %w", resource.Id.Resource, err)
 			}
 			rv = append(rv, grant.NewGrant(resource, accountMembership, sr.Id))
 		}
 	default:
-		return nil, "", nil, fmt.Errorf("unexpected resource type while fetching grants for an account")
+		return nil, nil, fmt.Errorf("unexpected resource type while fetching grants for an account")
 	}
 
 	pageToken, err := bag.Marshal()
 	if err != nil {
-		return nil, "", nil, err
+		return nil, nil, err
 	}
 
-	return rv, pageToken, nil, nil
+	return rv, &rs.SyncOpResults{NextPageToken: pageToken}, nil
 }
 
 func accountBuilder(client *sentinelone.Client) *accountResourceType {

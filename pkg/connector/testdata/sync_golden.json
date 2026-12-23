@@ -1,0 +1,2266 @@
+[
+  {
+    "call": "ListResourceTypes",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "display_name": "Account",
+        "id": "account"
+      },
+      {
+        "display_name": "Role",
+        "id": "role",
+        "traits": [
+          "TRAIT_ROLE"
+        ]
+      },
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+          }
+        ],
+        "display_name": "Service User",
+        "id": "service_user",
+        "traits": [
+          "TRAIT_USER"
+        ]
+      },
+      {
+        "display_name": "Site",
+        "id": "site"
+      },
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+          }
+        ],
+        "display_name": "User",
+        "id": "user",
+        "traits": [
+          "TRAIT_USER"
+        ]
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "account",
+    "request_page_token": "",
+    "next_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"account\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+            "resource_type_id": "user"
+          },
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+            "resource_type_id": "service_user"
+          },
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+            "resource_type_id": "site"
+          }
+        ],
+        "display_name": "Account One",
+        "id": {
+          "resource": "a1",
+          "resource_type": "account"
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "account",
+    "request_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"account\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+            "resource_type_id": "user"
+          },
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+            "resource_type_id": "service_user"
+          },
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+            "resource_type_id": "site"
+          }
+        ],
+        "display_name": "Account Two",
+        "id": {
+          "resource": "a2",
+          "resource_type": "account"
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "role",
+    "request_page_token": "",
+    "next_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"role\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+          }
+        ],
+        "display_name": "Admin",
+        "id": {
+          "resource": "r-admin",
+          "resource_type": "role"
+        },
+        "profile": {
+          "role_id": "r-admin",
+          "role_name": "Admin"
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "role",
+    "request_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"role\"}}",
+    "next_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+          }
+        ],
+        "display_name": "Viewer",
+        "id": {
+          "resource": "r-viewer",
+          "resource_type": "role"
+        },
+        "profile": {
+          "role_id": "r-viewer",
+          "role_name": "Viewer"
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "role",
+    "request_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "next_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"token\":\"c2\",\"type\":\"service_user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+          }
+        ],
+        "display_name": "Viewer",
+        "id": {
+          "resource": "r-viewer",
+          "resource_type": "role"
+        },
+        "profile": {
+          "role_id": "r-viewer",
+          "role_name": "Viewer"
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "role",
+    "request_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"token\":\"c2\",\"type\":\"service_user\"}}",
+    "next_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+          }
+        ],
+        "display_name": "Custom SOC",
+        "id": {
+          "resource": "r-custom",
+          "resource_type": "role"
+        },
+        "profile": {
+          "role_id": "r-custom",
+          "role_name": "Custom SOC"
+        }
+      },
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+          }
+        ],
+        "display_name": "Admin",
+        "id": {
+          "resource": "r-admin",
+          "resource_type": "role"
+        },
+        "profile": {
+          "role_id": "r-admin",
+          "role_name": "Admin"
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "role",
+    "request_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "next_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+          }
+        ],
+        "display_name": "Admin",
+        "id": {
+          "resource": "r-admin",
+          "resource_type": "role"
+        },
+        "profile": {
+          "role_id": "r-admin",
+          "role_name": "Admin"
+        }
+      },
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+          }
+        ],
+        "display_name": "Custom SOC",
+        "id": {
+          "resource": "r-custom",
+          "resource_type": "role"
+        },
+        "profile": {
+          "role_id": "r-custom",
+          "role_name": "Custom SOC"
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "role",
+    "request_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+          }
+        ],
+        "display_name": "Admin",
+        "id": {
+          "resource": "r-admin",
+          "resource_type": "role"
+        },
+        "profile": {
+          "role_id": "r-admin",
+          "role_name": "Admin"
+        }
+      },
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+          }
+        ],
+        "display_name": "Custom SOC",
+        "id": {
+          "resource": "r-custom",
+          "resource_type": "role"
+        },
+        "profile": {
+          "role_id": "r-custom",
+          "role_name": "Custom SOC"
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "service_user",
+    "request_page_token": "",
+    "next_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"service_user\"}}",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "service_user",
+    "request_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"service_user\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.UserTrait",
+            "account_type": "ACCOUNT_TYPE_SERVICE",
+            "status": {
+              "status": "STATUS_ENABLED"
+            }
+          }
+        ],
+        "display_name": "SIEM Export",
+        "id": {
+          "resource": "su2",
+          "resource_type": "service_user"
+        },
+        "profile": {
+          "first_name": "SIEM",
+          "last_name": "Export",
+          "user_id": "su2"
+        },
+        "status": {}
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "site",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "user",
+    "request_page_token": "",
+    "next_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.UserTrait",
+            "account_type": "ACCOUNT_TYPE_HUMAN",
+            "emails": [
+              {
+                "address": "grace@example.com",
+                "is_primary": true
+              }
+            ],
+            "status": {
+              "status": "STATUS_ENABLED"
+            }
+          }
+        ],
+        "display_name": "Grace Hopper",
+        "id": {
+          "resource": "u2",
+          "resource_type": "user"
+        },
+        "profile": {
+          "first_name": "Grace",
+          "last_name": "Hopper",
+          "login": "grace@example.com",
+          "user_id": "u2"
+        },
+        "status": {
+          "status": "RESOURCE_STATUS_ENABLED"
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "user",
+    "request_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.UserTrait",
+            "account_type": "ACCOUNT_TYPE_HUMAN",
+            "emails": [
+              {
+                "address": "linus@example.com",
+                "is_primary": true
+              }
+            ],
+            "status": {
+              "status": "STATUS_ENABLED"
+            }
+          }
+        ],
+        "display_name": "Linus",
+        "id": {
+          "resource": "u3",
+          "resource_type": "user"
+        },
+        "profile": {
+          "first_name": "Linus",
+          "last_name": "",
+          "login": "linus@example.com",
+          "user_id": "u3"
+        },
+        "status": {
+          "status": "RESOURCE_STATUS_ENABLED"
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "user",
+    "parent": "account/a1",
+    "request_page_token": "",
+    "next_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.UserTrait",
+            "account_type": "ACCOUNT_TYPE_HUMAN",
+            "emails": [
+              {
+                "address": "ada@example.com",
+                "is_primary": true
+              }
+            ],
+            "status": {
+              "status": "STATUS_ENABLED"
+            }
+          }
+        ],
+        "display_name": "Ada Lovelace",
+        "id": {
+          "resource": "u1",
+          "resource_type": "user"
+        },
+        "parent_resource_id": {
+          "resource": "a1",
+          "resource_type": "account"
+        },
+        "profile": {
+          "first_name": "Ada",
+          "last_name": "Lovelace",
+          "login": "ada@example.com",
+          "user_id": "u1"
+        },
+        "status": {
+          "status": "RESOURCE_STATUS_ENABLED"
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "user",
+    "parent": "account/a1",
+    "request_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "service_user",
+    "parent": "account/a1",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "site",
+    "parent": "account/a1",
+    "request_page_token": "",
+    "next_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"site\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "display_name": "Site One",
+        "id": {
+          "resource": "s1",
+          "resource_type": "site"
+        },
+        "parent_resource_id": {
+          "resource": "a1",
+          "resource_type": "account"
+        }
+      },
+      {
+        "display_name": "Site Two",
+        "id": {
+          "resource": "s2",
+          "resource_type": "site"
+        },
+        "parent_resource_id": {
+          "resource": "a1",
+          "resource_type": "account"
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "site",
+    "parent": "account/a1",
+    "request_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"site\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "display_name": "Site Three",
+        "id": {
+          "resource": "s3",
+          "resource_type": "site"
+        },
+        "parent_resource_id": {
+          "resource": "a1",
+          "resource_type": "account"
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "user",
+    "parent": "account/a2",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "service_user",
+    "parent": "account/a2",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.UserTrait",
+            "account_type": "ACCOUNT_TYPE_SERVICE",
+            "status": {
+              "status": "STATUS_ENABLED"
+            }
+          }
+        ],
+        "display_name": "CI Bot",
+        "id": {
+          "resource": "su1",
+          "resource_type": "service_user"
+        },
+        "parent_resource_id": {
+          "resource": "a2",
+          "resource_type": "account"
+        },
+        "profile": {
+          "first_name": "CI",
+          "last_name": "Bot",
+          "user_id": "su1"
+        },
+        "status": {}
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "site",
+    "parent": "account/a2",
+    "request_page_token": "",
+    "next_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"site\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "display_name": "Site One",
+        "id": {
+          "resource": "s1",
+          "resource_type": "site"
+        },
+        "parent_resource_id": {
+          "resource": "a2",
+          "resource_type": "account"
+        }
+      },
+      {
+        "display_name": "Site Two",
+        "id": {
+          "resource": "s2",
+          "resource_type": "site"
+        },
+        "parent_resource_id": {
+          "resource": "a2",
+          "resource_type": "account"
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "site",
+    "parent": "account/a2",
+    "request_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"site\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "display_name": "Site Three",
+        "id": {
+          "resource": "s3",
+          "resource_type": "site"
+        },
+        "parent_resource_id": {
+          "resource": "a2",
+          "resource_type": "account"
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListEntitlements",
+    "resource_type_id": "account",
+    "resource_id": "account/a1",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "description": "Access to Account One account in SentinelOne",
+        "display_name": "Account One Account member",
+        "grantable_to": [
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "User",
+            "id": "user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          },
+          {
+            "display_name": "Site",
+            "id": "site"
+          },
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "Service User",
+            "id": "service_user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          }
+        ],
+        "id": "account:a1:member",
+        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
+        "resource": {
+          "annotations": [
+            {
+              "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+              "resource_type_id": "user"
+            },
+            {
+              "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+              "resource_type_id": "service_user"
+            },
+            {
+              "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+              "resource_type_id": "site"
+            }
+          ],
+          "display_name": "Account One",
+          "id": {
+            "resource": "a1",
+            "resource_type": "account"
+          }
+        },
+        "slug": "member"
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "account",
+    "resource_id": "account/a1",
+    "request_page_token": "",
+    "next_page_token": "{\"states\":[{\"type\":\"user\"},{\"type\":\"service_user\"}],\"current_state\":{\"type\":\"site\"}}",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "account",
+    "resource_id": "account/a1",
+    "request_page_token": "{\"states\":[{\"type\":\"user\"},{\"type\":\"service_user\"}],\"current_state\":{\"type\":\"site\"}}",
+    "next_page_token": "{\"states\":[{\"type\":\"user\"},{\"type\":\"service_user\"}],\"current_state\":{\"token\":\"c2\",\"type\":\"site\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "entitlement": {
+          "id": "account:a1:member",
+          "resource": {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "user"
+              },
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "service_user"
+              },
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "site"
+              }
+            ],
+            "display_name": "Account One",
+            "id": {
+              "resource": "a1",
+              "resource_type": "account"
+            }
+          }
+        },
+        "id": "account:a1:member:site:s1",
+        "principal": {
+          "id": {
+            "resource": "s1",
+            "resource_type": "site"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "account",
+    "resource_id": "account/a1",
+    "request_page_token": "{\"states\":[{\"type\":\"user\"},{\"type\":\"service_user\"}],\"current_state\":{\"token\":\"c2\",\"type\":\"site\"}}",
+    "next_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "entitlement": {
+          "id": "account:a1:member",
+          "resource": {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "user"
+              },
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "service_user"
+              },
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "site"
+              }
+            ],
+            "display_name": "Account One",
+            "id": {
+              "resource": "a1",
+              "resource_type": "account"
+            }
+          }
+        },
+        "id": "account:a1:member:site:s2",
+        "principal": {
+          "id": {
+            "resource": "s2",
+            "resource_type": "site"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "account",
+    "resource_id": "account/a1",
+    "request_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "next_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "entitlement": {
+          "id": "account:a1:member",
+          "resource": {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "user"
+              },
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "service_user"
+              },
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "site"
+              }
+            ],
+            "display_name": "Account One",
+            "id": {
+              "resource": "a1",
+              "resource_type": "account"
+            }
+          }
+        },
+        "id": "account:a1:member:service_user:su2",
+        "principal": {
+          "id": {
+            "resource": "su2",
+            "resource_type": "service_user"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "account",
+    "resource_id": "account/a1",
+    "request_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "next_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "entitlement": {
+          "id": "account:a1:member",
+          "resource": {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "user"
+              },
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "service_user"
+              },
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "site"
+              }
+            ],
+            "display_name": "Account One",
+            "id": {
+              "resource": "a1",
+              "resource_type": "account"
+            }
+          }
+        },
+        "id": "account:a1:member:user:u1",
+        "principal": {
+          "id": {
+            "resource": "u1",
+            "resource_type": "user"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "account",
+    "resource_id": "account/a1",
+    "request_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "entitlement": {
+          "id": "account:a1:member",
+          "resource": {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "user"
+              },
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "service_user"
+              },
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "site"
+              }
+            ],
+            "display_name": "Account One",
+            "id": {
+              "resource": "a1",
+              "resource_type": "account"
+            }
+          }
+        },
+        "id": "account:a1:member:user:u2",
+        "principal": {
+          "id": {
+            "resource": "u2",
+            "resource_type": "user"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListEntitlements",
+    "resource_type_id": "account",
+    "resource_id": "account/a2",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "description": "Access to Account Two account in SentinelOne",
+        "display_name": "Account Two Account member",
+        "grantable_to": [
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "User",
+            "id": "user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          },
+          {
+            "display_name": "Site",
+            "id": "site"
+          },
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "Service User",
+            "id": "service_user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          }
+        ],
+        "id": "account:a2:member",
+        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
+        "resource": {
+          "annotations": [
+            {
+              "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+              "resource_type_id": "user"
+            },
+            {
+              "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+              "resource_type_id": "service_user"
+            },
+            {
+              "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+              "resource_type_id": "site"
+            }
+          ],
+          "display_name": "Account Two",
+          "id": {
+            "resource": "a2",
+            "resource_type": "account"
+          }
+        },
+        "slug": "member"
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "account",
+    "resource_id": "account/a2",
+    "request_page_token": "",
+    "next_page_token": "{\"states\":[{\"type\":\"user\"},{\"type\":\"service_user\"}],\"current_state\":{\"type\":\"site\"}}",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "account",
+    "resource_id": "account/a2",
+    "request_page_token": "{\"states\":[{\"type\":\"user\"},{\"type\":\"service_user\"}],\"current_state\":{\"type\":\"site\"}}",
+    "next_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "entitlement": {
+          "id": "account:a2:member",
+          "resource": {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "user"
+              },
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "service_user"
+              },
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "site"
+              }
+            ],
+            "display_name": "Account Two",
+            "id": {
+              "resource": "a2",
+              "resource_type": "account"
+            }
+          }
+        },
+        "id": "account:a2:member:site:s3",
+        "principal": {
+          "id": {
+            "resource": "s3",
+            "resource_type": "site"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "account",
+    "resource_id": "account/a2",
+    "request_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "next_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "entitlement": {
+          "id": "account:a2:member",
+          "resource": {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "user"
+              },
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "service_user"
+              },
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.ChildResourceType",
+                "resource_type_id": "site"
+              }
+            ],
+            "display_name": "Account Two",
+            "id": {
+              "resource": "a2",
+              "resource_type": "account"
+            }
+          }
+        },
+        "id": "account:a2:member:service_user:su1",
+        "principal": {
+          "id": {
+            "resource": "su1",
+            "resource_type": "service_user"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "account",
+    "resource_id": "account/a2",
+    "request_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListEntitlements",
+    "resource_type_id": "role",
+    "resource_id": "role/r-admin",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "description": "Admin role in SentinelOne",
+        "display_name": "Admin Role with account scope",
+        "grantable_to": [
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "User",
+            "id": "user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          },
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "Service User",
+            "id": "service_user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          }
+        ],
+        "id": "role:r-admin:account scope",
+        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
+        "resource": {
+          "annotations": [
+            {
+              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+            }
+          ],
+          "display_name": "Admin",
+          "id": {
+            "resource": "r-admin",
+            "resource_type": "role"
+          },
+          "profile": {
+            "role_id": "r-admin",
+            "role_name": "Admin"
+          }
+        },
+        "slug": "account scope"
+      },
+      {
+        "description": "Admin role in SentinelOne",
+        "display_name": "Admin Role with site scope",
+        "grantable_to": [
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "User",
+            "id": "user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          },
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "Service User",
+            "id": "service_user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          }
+        ],
+        "id": "role:r-admin:site scope",
+        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
+        "resource": {
+          "annotations": [
+            {
+              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+            }
+          ],
+          "display_name": "Admin",
+          "id": {
+            "resource": "r-admin",
+            "resource_type": "role"
+          },
+          "profile": {
+            "role_id": "r-admin",
+            "role_name": "Admin"
+          }
+        },
+        "slug": "site scope"
+      },
+      {
+        "description": "Admin role in SentinelOne",
+        "display_name": "Admin Role with tenant scope",
+        "grantable_to": [
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "User",
+            "id": "user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          },
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "Service User",
+            "id": "service_user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          }
+        ],
+        "id": "role:r-admin:tenant scope",
+        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
+        "resource": {
+          "annotations": [
+            {
+              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+            }
+          ],
+          "display_name": "Admin",
+          "id": {
+            "resource": "r-admin",
+            "resource_type": "role"
+          },
+          "profile": {
+            "role_id": "r-admin",
+            "role_name": "Admin"
+          }
+        },
+        "slug": "tenant scope"
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "role",
+    "resource_id": "role/r-admin",
+    "request_page_token": "",
+    "next_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "role",
+    "resource_id": "role/r-admin",
+    "request_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "next_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "entitlement": {
+          "id": "role:r-admin:site scope",
+          "resource": {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+              }
+            ],
+            "display_name": "Admin",
+            "id": {
+              "resource": "r-admin",
+              "resource_type": "role"
+            },
+            "profile": {
+              "role_id": "r-admin",
+              "role_name": "Admin"
+            }
+          }
+        },
+        "id": "role:r-admin:site scope:service_user:su2",
+        "principal": {
+          "id": {
+            "resource": "su2",
+            "resource_type": "service_user"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "role",
+    "resource_id": "role/r-admin",
+    "request_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "next_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "entitlement": {
+          "id": "role:r-admin:account scope",
+          "resource": {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+              }
+            ],
+            "display_name": "Admin",
+            "id": {
+              "resource": "r-admin",
+              "resource_type": "role"
+            },
+            "profile": {
+              "role_id": "r-admin",
+              "role_name": "Admin"
+            }
+          }
+        },
+        "id": "role:r-admin:account scope:user:u1",
+        "principal": {
+          "id": {
+            "resource": "u1",
+            "resource_type": "user"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "role",
+    "resource_id": "role/r-admin",
+    "request_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "entitlement": {
+          "id": "role:r-admin:tenant scope",
+          "resource": {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+              }
+            ],
+            "display_name": "Admin",
+            "id": {
+              "resource": "r-admin",
+              "resource_type": "role"
+            },
+            "profile": {
+              "role_id": "r-admin",
+              "role_name": "Admin"
+            }
+          }
+        },
+        "id": "role:r-admin:tenant scope:user:u3",
+        "principal": {
+          "id": {
+            "resource": "u3",
+            "resource_type": "user"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListEntitlements",
+    "resource_type_id": "role",
+    "resource_id": "role/r-viewer",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "description": "Viewer role in SentinelOne",
+        "display_name": "Viewer Role with account scope",
+        "grantable_to": [
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "User",
+            "id": "user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          },
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "Service User",
+            "id": "service_user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          }
+        ],
+        "id": "role:r-viewer:account scope",
+        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
+        "resource": {
+          "annotations": [
+            {
+              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+            }
+          ],
+          "display_name": "Viewer",
+          "id": {
+            "resource": "r-viewer",
+            "resource_type": "role"
+          },
+          "profile": {
+            "role_id": "r-viewer",
+            "role_name": "Viewer"
+          }
+        },
+        "slug": "account scope"
+      },
+      {
+        "description": "Viewer role in SentinelOne",
+        "display_name": "Viewer Role with site scope",
+        "grantable_to": [
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "User",
+            "id": "user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          },
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "Service User",
+            "id": "service_user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          }
+        ],
+        "id": "role:r-viewer:site scope",
+        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
+        "resource": {
+          "annotations": [
+            {
+              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+            }
+          ],
+          "display_name": "Viewer",
+          "id": {
+            "resource": "r-viewer",
+            "resource_type": "role"
+          },
+          "profile": {
+            "role_id": "r-viewer",
+            "role_name": "Viewer"
+          }
+        },
+        "slug": "site scope"
+      },
+      {
+        "description": "Viewer role in SentinelOne",
+        "display_name": "Viewer Role with tenant scope",
+        "grantable_to": [
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "User",
+            "id": "user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          },
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "Service User",
+            "id": "service_user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          }
+        ],
+        "id": "role:r-viewer:tenant scope",
+        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
+        "resource": {
+          "annotations": [
+            {
+              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+            }
+          ],
+          "display_name": "Viewer",
+          "id": {
+            "resource": "r-viewer",
+            "resource_type": "role"
+          },
+          "profile": {
+            "role_id": "r-viewer",
+            "role_name": "Viewer"
+          }
+        },
+        "slug": "tenant scope"
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "role",
+    "resource_id": "role/r-viewer",
+    "request_page_token": "",
+    "next_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "role",
+    "resource_id": "role/r-viewer",
+    "request_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "next_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "entitlement": {
+          "id": "role:r-viewer:account scope",
+          "resource": {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+              }
+            ],
+            "display_name": "Viewer",
+            "id": {
+              "resource": "r-viewer",
+              "resource_type": "role"
+            },
+            "profile": {
+              "role_id": "r-viewer",
+              "role_name": "Viewer"
+            }
+          }
+        },
+        "id": "role:r-viewer:account scope:service_user:su1",
+        "principal": {
+          "id": {
+            "resource": "su1",
+            "resource_type": "service_user"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "role",
+    "resource_id": "role/r-viewer",
+    "request_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListEntitlements",
+    "resource_type_id": "role",
+    "resource_id": "role/r-custom",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "description": "Custom SOC role in SentinelOne",
+        "display_name": "Custom SOC Role with account scope",
+        "grantable_to": [
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "User",
+            "id": "user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          },
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "Service User",
+            "id": "service_user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          }
+        ],
+        "id": "role:r-custom:account scope",
+        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
+        "resource": {
+          "annotations": [
+            {
+              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+            }
+          ],
+          "display_name": "Custom SOC",
+          "id": {
+            "resource": "r-custom",
+            "resource_type": "role"
+          },
+          "profile": {
+            "role_id": "r-custom",
+            "role_name": "Custom SOC"
+          }
+        },
+        "slug": "account scope"
+      },
+      {
+        "description": "Custom SOC role in SentinelOne",
+        "display_name": "Custom SOC Role with site scope",
+        "grantable_to": [
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "User",
+            "id": "user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          },
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "Service User",
+            "id": "service_user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          }
+        ],
+        "id": "role:r-custom:site scope",
+        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
+        "resource": {
+          "annotations": [
+            {
+              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+            }
+          ],
+          "display_name": "Custom SOC",
+          "id": {
+            "resource": "r-custom",
+            "resource_type": "role"
+          },
+          "profile": {
+            "role_id": "r-custom",
+            "role_name": "Custom SOC"
+          }
+        },
+        "slug": "site scope"
+      },
+      {
+        "description": "Custom SOC role in SentinelOne",
+        "display_name": "Custom SOC Role with tenant scope",
+        "grantable_to": [
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "User",
+            "id": "user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          },
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "Service User",
+            "id": "service_user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          }
+        ],
+        "id": "role:r-custom:tenant scope",
+        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
+        "resource": {
+          "annotations": [
+            {
+              "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+            }
+          ],
+          "display_name": "Custom SOC",
+          "id": {
+            "resource": "r-custom",
+            "resource_type": "role"
+          },
+          "profile": {
+            "role_id": "r-custom",
+            "role_name": "Custom SOC"
+          }
+        },
+        "slug": "tenant scope"
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "role",
+    "resource_id": "role/r-custom",
+    "request_page_token": "",
+    "next_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "role",
+    "resource_id": "role/r-custom",
+    "request_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "next_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "entitlement": {
+          "id": "role:r-custom:site scope",
+          "resource": {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+              }
+            ],
+            "display_name": "Custom SOC",
+            "id": {
+              "resource": "r-custom",
+              "resource_type": "role"
+            },
+            "profile": {
+              "role_id": "r-custom",
+              "role_name": "Custom SOC"
+            }
+          }
+        },
+        "id": "role:r-custom:site scope:service_user:su2",
+        "principal": {
+          "id": {
+            "resource": "su2",
+            "resource_type": "service_user"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "role",
+    "resource_id": "role/r-custom",
+    "request_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "next_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "entitlement": {
+          "id": "role:r-custom:site scope",
+          "resource": {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+              }
+            ],
+            "display_name": "Custom SOC",
+            "id": {
+              "resource": "r-custom",
+              "resource_type": "role"
+            },
+            "profile": {
+              "role_id": "r-custom",
+              "role_name": "Custom SOC"
+            }
+          }
+        },
+        "id": "role:r-custom:site scope:user:u2",
+        "principal": {
+          "id": {
+            "resource": "u2",
+            "resource_type": "user"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "role",
+    "resource_id": "role/r-custom",
+    "request_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "entitlement": {
+          "id": "role:r-custom:tenant scope",
+          "resource": {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
+              }
+            ],
+            "display_name": "Custom SOC",
+            "id": {
+              "resource": "r-custom",
+              "resource_type": "role"
+            },
+            "profile": {
+              "role_id": "r-custom",
+              "role_name": "Custom SOC"
+            }
+          }
+        },
+        "id": "role:r-custom:tenant scope:user:u3",
+        "principal": {
+          "id": {
+            "resource": "u3",
+            "resource_type": "user"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListEntitlements",
+    "resource_type_id": "service_user",
+    "resource_id": "service_user/su2",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "service_user",
+    "resource_id": "service_user/su2",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListEntitlements",
+    "resource_type_id": "user",
+    "resource_id": "user/u2",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "user",
+    "resource_id": "user/u2",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListEntitlements",
+    "resource_type_id": "user",
+    "resource_id": "user/u3",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "user",
+    "resource_id": "user/u3",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListEntitlements",
+    "resource_type_id": "user",
+    "resource_id": "user/u1",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "user",
+    "resource_id": "user/u1",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListEntitlements",
+    "resource_type_id": "site",
+    "resource_id": "site/s1",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "description": "Access to Site One site in SentinelOne",
+        "display_name": "Site One Site member",
+        "grantable_to": [
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "User",
+            "id": "user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          },
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "Service User",
+            "id": "service_user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          }
+        ],
+        "id": "site:s1:member",
+        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
+        "resource": {
+          "display_name": "Site One",
+          "id": {
+            "resource": "s1",
+            "resource_type": "site"
+          },
+          "parent_resource_id": {
+            "resource": "a1",
+            "resource_type": "account"
+          }
+        },
+        "slug": "member"
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "site",
+    "resource_id": "site/s1",
+    "request_page_token": "",
+    "next_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "site",
+    "resource_id": "site/s1",
+    "request_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "next_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "site",
+    "resource_id": "site/s1",
+    "request_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "entitlement": {
+          "id": "site:s1:member",
+          "resource": {
+            "display_name": "Site One",
+            "id": {
+              "resource": "s1",
+              "resource_type": "site"
+            },
+            "parent_resource_id": {
+              "resource": "a1",
+              "resource_type": "account"
+            }
+          }
+        },
+        "id": "site:s1:member:user:u2",
+        "principal": {
+          "id": {
+            "resource": "u2",
+            "resource_type": "user"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListEntitlements",
+    "resource_type_id": "site",
+    "resource_id": "site/s2",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "description": "Access to Site Two site in SentinelOne",
+        "display_name": "Site Two Site member",
+        "grantable_to": [
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "User",
+            "id": "user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          },
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "Service User",
+            "id": "service_user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          }
+        ],
+        "id": "site:s2:member",
+        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
+        "resource": {
+          "display_name": "Site Two",
+          "id": {
+            "resource": "s2",
+            "resource_type": "site"
+          },
+          "parent_resource_id": {
+            "resource": "a1",
+            "resource_type": "account"
+          }
+        },
+        "slug": "member"
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "site",
+    "resource_id": "site/s2",
+    "request_page_token": "",
+    "next_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "site",
+    "resource_id": "site/s2",
+    "request_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "next_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "annotations": [],
+    "items": [
+      {
+        "entitlement": {
+          "id": "site:s2:member",
+          "resource": {
+            "display_name": "Site Two",
+            "id": {
+              "resource": "s2",
+              "resource_type": "site"
+            },
+            "parent_resource_id": {
+              "resource": "a1",
+              "resource_type": "account"
+            }
+          }
+        },
+        "id": "site:s2:member:service_user:su2",
+        "principal": {
+          "id": {
+            "resource": "su2",
+            "resource_type": "service_user"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "site",
+    "resource_id": "site/s2",
+    "request_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListEntitlements",
+    "resource_type_id": "site",
+    "resource_id": "site/s3",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": [
+      {
+        "description": "Access to Site Three site in SentinelOne",
+        "display_name": "Site Three Site member",
+        "grantable_to": [
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "User",
+            "id": "user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          },
+          {
+            "annotations": [
+              {
+                "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
+              }
+            ],
+            "display_name": "Service User",
+            "id": "service_user",
+            "traits": [
+              "TRAIT_USER"
+            ]
+          }
+        ],
+        "id": "site:s3:member",
+        "purpose": "PURPOSE_VALUE_ASSIGNMENT",
+        "resource": {
+          "display_name": "Site Three",
+          "id": {
+            "resource": "s3",
+            "resource_type": "site"
+          },
+          "parent_resource_id": {
+            "resource": "a1",
+            "resource_type": "account"
+          }
+        },
+        "slug": "member"
+      }
+    ]
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "site",
+    "resource_id": "site/s3",
+    "request_page_token": "",
+    "next_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "site",
+    "resource_id": "site/s3",
+    "request_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "next_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "site",
+    "resource_id": "site/s3",
+    "request_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListEntitlements",
+    "resource_type_id": "service_user",
+    "resource_id": "service_user/su1",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "service_user",
+    "resource_id": "service_user/su1",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  }
+]
