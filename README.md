@@ -47,6 +47,7 @@ baton resources
 - Service users
 - Sites
 - Roles
+- Role assignments (only with `--use-rbac`)
 
 It also supports account provisioning:
 
@@ -54,6 +55,19 @@ It also supports account provisioning:
 - Delete console users
 
 To provision, the API token must belong to a user with the Admin role at the highest scope you want to manage.
+
+## RBAC role assignments (`--use-rbac`)
+
+By default, role access is synced as role-level grants on the `account scope`, `site scope` and `tenant scope` entitlements of each role.
+
+With `--use-rbac` (`BATON_USE_RBAC=true`), the connector instead syncs `role_assignment` resources, one per role held on a specific account or site (ID `<roleId>-<scopeId>`), each with an `assigned` entitlement granted to the users and service users holding that role there. In this mode:
+
+- The legacy role entitlements and grants are no longer synced.
+- Only role assignments held by at least one user or service user are synced.
+- Tenant-scoped role assignments are not synced, because they have no account or site.
+- Role assignments are sync-only: granting or revoking them is not supported.
+
+The flag defaults to `false` on the command line and for existing connectors. C1 pre-fills it as enabled for new connectors.
 
 # Contributing, Support and Issues
 
@@ -87,6 +101,7 @@ Flags:
       --log-format string               The output format for logs: json, console ($BATON_LOG_FORMAT) (default "json")
       --log-level string                The log level: debug, info, warn, error ($BATON_LOG_LEVEL) (default "info")
       --management-console-url string   Your management console url. ($BATON_MANAGEMENT_CONSOLE_URL)
+      --use-rbac                        Sync role assignments as scope-binding resources (role on account/site) instead of role-level grants. ($BATON_USE_RBAC)
   -v, --version                         version for baton-sentinel-one
 
 Use "baton-sentinel-one [command] --help" for more information about a command.
