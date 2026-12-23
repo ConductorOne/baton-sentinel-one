@@ -14,13 +14,6 @@ const (
 	scopeTypeTenant  = "tenant"
 )
 
-// scopedEntitlementSlug returns the slug of the role entitlement for one account or site, e.g. "account:123".
-//
-//nolint:unused // Used by the role entitlements in #21; drop this directive when rebasing onto #21.
-func scopedEntitlementSlug(scopeType, scopeID string) string {
-	return scopeType + ":" + scopeID
-}
-
 // parseScopedEntitlementSlug parses "account:<id>" or "site:<id>" and validates that the ID is numeric.
 func parseScopedEntitlementSlug(slug string) (string, string, error) {
 	scopeType, scopeID, ok := strings.Cut(slug, ":")
