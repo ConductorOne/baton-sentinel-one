@@ -127,6 +127,19 @@ func TestDeleteUser(t *testing.T) {
 	}
 }
 
+func TestDeleteUserReportedFailure(t *testing.T) {
+	client, _ := newRecordingServer(t, http.StatusOK, `{"data":{"success":false}}`)
+	if err := client.DeleteUser(context.Background(), "1"); status.Code(err) != codes.Internal {
+		t.Fatalf("got %v, want Internal", err)
+	}
+
+	// A body without the flag is still a success.
+	client, _ = newRecordingServer(t, http.StatusOK, `{"data":{}}`)
+	if err := client.DeleteUser(context.Background(), "1"); err != nil {
+		t.Fatalf("no success flag: got %v, want success", err)
+	}
+}
+
 func TestWriteAcceptsEmptySuccessBody(t *testing.T) {
 	writes := map[string]func(*Client) error{
 		"update": func(c *Client) error {

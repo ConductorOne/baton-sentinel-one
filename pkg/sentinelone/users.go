@@ -113,12 +113,20 @@ func (c *Client) UpdateUserScopeRoles(ctx context.Context, userID string, scopeR
 
 // DeleteUser deletes a console user.
 // DELETE /users/{id}; the token's user needs the Admin role at the user's scope or above.
+// A 2xx response that reports success=false is returned as an error.
 func (c *Client) DeleteUser(ctx context.Context, userID string) error {
 	rawURL, err := c.userURL(userID)
 	if err != nil {
 		return err
 	}
 
-	var res ErrorResponse
-	return c.doWrite(ctx, http.MethodDelete, rawURL, nil, &res)
+	var res singleResponse[deleteResult]
+	if err := c.doWrite(ctx, http.MethodDelete, rawURL, nil, &res); err != nil {
+		return err
+	}
+	if res.Data.Success != nil && !*res.Data.Success {
+		return uhttp.WrapErrors(codes.Internal, fmt.Sprintf("baton-sentinel-one: delete user %s: API reported success=false", userID))
+	}
+
+	return nil
 }

@@ -152,8 +152,14 @@ type newAccountInput struct {
 
 func parseNewAccountInput(accountInfo *v2.AccountInfo) (*newAccountInput, error) {
 	profile := accountInfo.GetProfile().AsMap()
+	var typeErrs []error
+	// Numbers are rejected rather than converted: they are float64 here, which corrupts long IDs.
 	field := func(name string) string {
-		v, _ := profile[name].(string)
+		raw := profile[name]
+		v, ok := raw.(string)
+		if !ok && raw != nil {
+			typeErrs = append(typeErrs, fmt.Errorf("%s must be a string", name))
+		}
 		return strings.TrimSpace(v)
 	}
 
@@ -163,6 +169,9 @@ func parseNewAccountInput(accountInfo *v2.AccountInfo) (*newAccountInput, error)
 		scopeType: strings.ToLower(field(accountFieldScopeType)),
 		scopeID:   field(accountFieldScopeID),
 		roleID:    field(accountFieldRoleID),
+	}
+	if len(typeErrs) > 0 {
+		return nil, uhttp.WrapErrors(codes.InvalidArgument, "baton-sentinel-one: invalid account details", typeErrs...)
 	}
 	if in.email == "" {
 		for _, e := range accountInfo.GetEmails() {

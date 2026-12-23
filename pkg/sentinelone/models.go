@@ -65,6 +65,11 @@ type UpdateUserRequest struct {
 	ScopeRoles []ScopeRoleAssignment `json:"scopeRoles"`
 }
 
+// deleteResult is the DELETE /users/{id} response data. Success is nil when the body doesn't carry it.
+type deleteResult struct {
+	Success *bool `json:"success"`
+}
+
 // dataEnvelope wraps write request bodies as {"data": {...}}.
 type dataEnvelope[T any] struct {
 	Data T `json:"data"`

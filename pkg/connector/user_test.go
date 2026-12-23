@@ -155,6 +155,49 @@ func TestCreateAccountValidation(t *testing.T) {
 	}
 }
 
+func TestCreateAccountRejectsNonStringFields(t *testing.T) {
+	for _, name := range []string{accountFieldEmail, accountFieldFullName, accountFieldScopeType, accountFieldScopeID, accountFieldRoleID} {
+		t.Run(name, func(t *testing.T) {
+			f, client := newTestServer(t)
+			fields := validAccountFields()
+			fields[name] = 42
+			info := accountInfo(t, fields)
+			// A wrongly typed email must not fall back to this address.
+			info.SetEmails([]*v2.AccountInfo_Email{{Address: "other@example.com", IsPrimary: true}})
+
+			_, _, _, err := userBuilder(client).CreateAccount(context.Background(), info, nil)
+			if status.Code(err) != codes.InvalidArgument || !strings.Contains(err.Error(), name+" must be a string") {
+				t.Fatalf("got %v, want InvalidArgument naming %s", err, name)
+			}
+			if len(f.posts) != 0 {
+				t.Fatalf("invalid input sent POSTs")
+			}
+		})
+	}
+}
+
+func TestCreateAccountEmailFallback(t *testing.T) {
+	for name, mutate := range map[string]func(m map[string]interface{}){
+		"absent": func(m map[string]interface{}) { delete(m, accountFieldEmail) },
+		"null":   func(m map[string]interface{}) { m[accountFieldEmail] = nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			fields := validAccountFields()
+			mutate(fields)
+			info := accountInfo(t, fields)
+			info.SetEmails([]*v2.AccountInfo_Email{{Address: "other@example.com", IsPrimary: true}})
+
+			in, err := parseNewAccountInput(info)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if in.email != "other@example.com" {
+				t.Fatalf("email = %q, want the account email", in.email)
+			}
+		})
+	}
+}
+
 func TestDeleteUser(t *testing.T) {
 	ctx := context.Background()
 	f, client := newTestServer(t)

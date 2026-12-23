@@ -118,7 +118,7 @@
       "post": {
         "operationId": "createUser",
         "summary": "Create a console user",
-        "x-unverified": "Phase 0 Q1: the data wrapper, the scope + scopeRoles fields, the invite-email behaviour and the response body are not confirmed. Phase 0 Q6: duplicate-email error code is assumed to be HTTP 409.",
+        "x-unverified": "The data wrapper, the scope + scopeRoles fields, the invite-email behaviour and the response body are not confirmed. The duplicate-email error code is assumed to be HTTP 409.",
         "requestBody": {
           "required": true,
           "content": {
@@ -165,7 +165,7 @@
       "get": {
         "operationId": "getUser",
         "summary": "Get a console user",
-        "x-unverified": "Phase 0 Q1: the {data: User} response envelope is assumed. Phase 0 Q9: 404 may mean outside the token's scope rather than deleted.",
+        "x-unverified": "The {data: User} response envelope is assumed. A 404 may mean outside the token's scope rather than deleted.",
         "responses": {
           "200": {
             "description": "The user.",
@@ -186,7 +186,7 @@
       "put": {
         "operationId": "updateUser",
         "summary": "Update a console user's role assignments",
-        "x-unverified": "Phase 0 Q1: data wrapper. Phase 0 Q3: scopeRoles is assumed to replace the whole list. Phase 0 Q4: one role per scope instance. Phase 0 Q5: an empty list is never sent.",
+        "x-unverified": "The data wrapper is not confirmed. scopeRoles is assumed to replace the whole list, with one role per scope instance. Whether an empty list is accepted is not confirmed, so one is never sent.",
         "requestBody": {
           "required": true,
           "content": {
@@ -224,15 +224,16 @@
       "delete": {
         "operationId": "deleteUser",
         "summary": "Delete a console user",
-        "x-unverified": "Phase 0 Q8: behaviour for SSO/SCIM-sourced users. Phase 0 Q9: 404 semantics.",
+        "x-unverified": "The behaviour for SSO/SCIM-sourced users and the data.success flag are not confirmed. A 404 may mean outside the token's scope rather than deleted.",
         "responses": {
           "200": {
-            "description": "Deleted. Only `errors` is read from the body.",
+            "description": "Deleted, unless `data.success` is false. Only `data.success` and `errors` are read from the body.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "data": { "type": "object", "properties": { "success": { "type": "boolean" } } },
                     "errors": { "$ref": "#/components/schemas/Errors" }
                   }
                 }
@@ -277,7 +278,7 @@
       "get": {
         "operationId": "getRoles",
         "summary": "List roles",
-        "description": "Not confirmed to return custom roles (Phase 0 Q7); the connector also discovers roles from users' scopeRoles.",
+        "description": "Not confirmed to return custom roles; the connector also discovers roles from users' scopeRoles.",
         "parameters": [
           { "$ref": "#/components/parameters/cursor" },
           { "$ref": "#/components/parameters/limit" },
@@ -368,7 +369,7 @@
           "roleId": { "type": "string" },
           "roleName": { "type": "string" },
           "accountName": { "type": "string" },
-          "siteName": { "type": "string", "description": "UNVERIFIED (Phase 0 Q4): assumed present only on site-level entries." }
+          "siteName": { "type": "string", "description": "UNVERIFIED: assumed present only on site-level entries." }
         }
       },
       "ScopeRoleAssignment": {
@@ -386,8 +387,8 @@
           "fullName": { "type": "string" },
           "scope": { "type": "string", "description": "Observed values: account, site, tenant." },
           "scopeRoles": { "type": "array", "items": { "$ref": "#/components/schemas/ScopeRole" } },
-          "isActive": { "type": "boolean", "description": "UNVERIFIED (Phase 0 Q2)." },
-          "source": { "type": "string", "description": "UNVERIFIED (Phase 0 Q8)." }
+          "isActive": { "type": "boolean", "description": "UNVERIFIED: may be absent from the response." },
+          "source": { "type": "string", "description": "UNVERIFIED: may be absent from the response." }
         }
       },
       "ServiceUser": {
