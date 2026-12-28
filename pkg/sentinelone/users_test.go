@@ -104,7 +104,7 @@ func TestCreateUserAcceptsEmptySuccessBody(t *testing.T) {
 func TestUpdateUserScopeRolesSendsFullList(t *testing.T) {
 	client, reqs := newRecordingServer(t, http.StatusOK, `{"data":{"id":"1"}}`)
 
-	err := client.UpdateUserScopeRoles(context.Background(), "1", []ScopeRoleAssignment{{ID: "100", RoleID: "9"}, {ID: "200", RoleID: "8"}})
+	err := client.UpdateUserScopeRoles(context.Background(), "1", "account", []ScopeRoleAssignment{{ID: "100", RoleID: "9"}, {ID: "200", RoleID: "8"}})
 	if err != nil {
 		t.Fatalf("update: %v", err)
 	}
@@ -112,7 +112,7 @@ func TestUpdateUserScopeRolesSendsFullList(t *testing.T) {
 	if r.method != http.MethodPut || r.path != "/users/1" {
 		t.Fatalf("unexpected request %+v", r)
 	}
-	assertJSONEqual(t, r.body, `{"data":{"scopeRoles":[{"id":"100","roleId":"9"},{"id":"200","roleId":"8"}]}}`)
+	assertJSONEqual(t, r.body, `{"data":{"scope":"account","scopeRoles":[{"id":"100","roleId":"9"},{"id":"200","roleId":"8"}]}}`)
 }
 
 func TestDeleteUser(t *testing.T) {
@@ -143,7 +143,7 @@ func TestDeleteUserReportedFailure(t *testing.T) {
 func TestWriteAcceptsEmptySuccessBody(t *testing.T) {
 	writes := map[string]func(*Client) error{
 		"update": func(c *Client) error {
-			return c.UpdateUserScopeRoles(context.Background(), "1", []ScopeRoleAssignment{{ID: "100", RoleID: "9"}})
+			return c.UpdateUserScopeRoles(context.Background(), "1", "account", []ScopeRoleAssignment{{ID: "100", RoleID: "9"}})
 		},
 		"delete": func(c *Client) error { return c.DeleteUser(context.Background(), "1") },
 	}
@@ -244,7 +244,7 @@ func TestWriteErrorCodes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			client, _ := newRecordingServer(t, tt.code, tt.body)
-			err := client.UpdateUserScopeRoles(context.Background(), "1", []ScopeRoleAssignment{{ID: "1", RoleID: "2"}})
+			err := client.UpdateUserScopeRoles(context.Background(), "1", "account", []ScopeRoleAssignment{{ID: "1", RoleID: "2"}})
 			if err == nil {
 				t.Fatal("expected error")
 			}

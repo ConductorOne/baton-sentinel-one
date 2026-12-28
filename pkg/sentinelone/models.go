@@ -61,7 +61,9 @@ type CreateUserRequest struct {
 }
 
 // UpdateUserRequest is the PUT /users/{id} payload. ScopeRoles replaces the user's whole assignment list.
+// Scope is required by the API: tenant, account or site.
 type UpdateUserRequest struct {
+	Scope      string                `json:"scope"`
 	ScopeRoles []ScopeRoleAssignment `json:"scopeRoles"`
 }
 

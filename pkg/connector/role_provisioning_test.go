@@ -92,6 +92,11 @@ func scopeRoleJSON(scopeID, roleID string) map[string]any {
 	return map[string]any{"id": scopeID, "roleId": roleID, "roleName": "Role " + roleID, "accountName": "Acc One"}
 }
 
+// scopeRoleWithoutID is an entry that carries only a role name.
+func scopeRoleWithoutID(scopeID string) map[string]any {
+	return map[string]any{"id": scopeID, "roleName": "Viewer", "accountName": "Acc One"}
+}
+
 func newTestRoleAssignmentBuilder(t *testing.T, url string) *roleAssignmentResourceType {
 	t.Helper()
 	c, err := New(context.Background(), url, "test-token", true, nil)
@@ -316,7 +321,7 @@ func TestRoleAssignmentGrant(t *testing.T) {
 		{
 			name:     "adds role and keeps other entries in order",
 			user:     testUser(scopeTypeAccount, scopeRoleJSON("1003", "12"), scopeRoleJSON("1002", testRoleID)),
-			wantPuts: []string{`{"data":{"scopeRoles":[{"id":"1003","roleId":"12"},{"id":"1002","roleId":"10"},{"id":"1001","roleId":"10"}]}}`},
+			wantPuts: []string{`{"data":{"scope":"account","scopeRoles":[{"id":"1003","roleId":"12"},{"id":"1002","roleId":"10"},{"id":"1001","roleId":"10"}]}}`},
 		},
 		{
 			name:          "already held",
@@ -326,12 +331,27 @@ func TestRoleAssignmentGrant(t *testing.T) {
 		{
 			name:     "replaces another role on the same scope",
 			user:     testUser(scopeTypeAccount, scopeRoleJSON("1002", "12"), scopeRoleJSON(testAccountID, testOtherRole)),
-			wantPuts: []string{`{"data":{"scopeRoles":[{"id":"1002","roleId":"12"},{"id":"1001","roleId":"10"}]}}`},
+			wantPuts: []string{`{"data":{"scope":"account","scopeRoles":[{"id":"1002","roleId":"12"},{"id":"1001","roleId":"10"}]}}`},
 		},
 		{
 			name:     "user scope differs from binding scope",
 			user:     testUser(scopeTypeSite, scopeRoleJSON(testSiteID, testOtherRole)),
 			wantCode: codes.FailedPrecondition,
+		},
+		{
+			name:     "refuses when another entry has no role ID",
+			user:     testUser(scopeTypeAccount, scopeRoleWithoutID("1002")),
+			wantCode: codes.FailedPrecondition,
+		},
+		{
+			name:     "refuses when the entry on the same scope has no role ID",
+			user:     testUser(scopeTypeAccount, scopeRoleWithoutID(testAccountID)),
+			wantCode: codes.FailedPrecondition,
+		},
+		{
+			name:          "already held next to an entry without a role ID",
+			user:          testUser(scopeTypeAccount, scopeRoleWithoutID("1002"), scopeRoleJSON(testAccountID, testRoleID)),
+			wantAnnotated: true,
 		},
 	}
 
@@ -408,7 +428,7 @@ func TestRoleAssignmentRevoke(t *testing.T) {
 		{
 			name:     "removes only the binding's entry",
 			user:     testUser(scopeTypeAccount, scopeRoleJSON("1002", testRoleID), scopeRoleJSON(testAccountID, testRoleID), scopeRoleJSON("1003", "12")),
-			wantPuts: []string{`{"data":{"scopeRoles":[{"id":"1002","roleId":"10"},{"id":"1003","roleId":"12"}]}}`},
+			wantPuts: []string{`{"data":{"scope":"account","scopeRoles":[{"id":"1002","roleId":"10"},{"id":"1003","roleId":"12"}]}}`},
 		},
 		{
 			name:          "not held",
@@ -419,6 +439,26 @@ func TestRoleAssignmentRevoke(t *testing.T) {
 			name:     "last role",
 			user:     testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, testRoleID)),
 			wantCode: codes.FailedPrecondition,
+		},
+		{
+			name:     "refuses when another entry has no role ID",
+			user:     testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, testRoleID), scopeRoleWithoutID("1002")),
+			wantCode: codes.FailedPrecondition,
+		},
+		{
+			name:          "not held next to an entry without a role ID",
+			user:          testUser(scopeTypeAccount, scopeRoleWithoutID("1002")),
+			wantAnnotated: true,
+		},
+		{
+			name:     "refuses when the user has no scope",
+			user:     testUser("", scopeRoleJSON(testAccountID, testRoleID), scopeRoleJSON("1002", testRoleID)),
+			wantCode: codes.FailedPrecondition,
+		},
+		{
+			name:     "sends the user's own scope",
+			user:     testUser(scopeTypeSite, scopeRoleJSON(testAccountID, testRoleID), scopeRoleJSON("1002", testRoleID)),
+			wantPuts: []string{`{"data":{"scope":"site","scopeRoles":[{"id":"1002","roleId":"10"}]}}`},
 		},
 		{
 			name:      "user not found is an error",
@@ -510,7 +550,7 @@ func TestRoleAssignmentProvisioningWiring(t *testing.T) {
 			if err != nil {
 				t.Fatalf("grant with use-rbac on: %v", err)
 			}
-			assertPuts(t, puts, `{"data":{"scopeRoles":[{"id":"1002","roleId":"10"},{"id":"1001","roleId":"10"}]}}`)
+			assertPuts(t, puts, `{"data":{"scope":"account","scopeRoles":[{"id":"1002","roleId":"10"},{"id":"1001","roleId":"10"}]}}`)
 			continue
 		}
 		if err == nil {

@@ -97,6 +97,22 @@ func resolveRoleAssignmentTarget(principal *v2.Resource, entitlement *v2.Entitle
 	}, nil
 }
 
+// checkRewritable refuses a user whose scope or roles can't be sent back intact.
+// An update rewrites the whole scopeRoles list, so an entry without a role ID would be sent with an empty one.
+func checkRewritable(user *sentinelone.User) error {
+	if user.Scope == "" {
+		return uhttp.WrapErrors(codes.FailedPrecondition,
+			fmt.Sprintf("baton-sentinel-one: user %s has no scope, so their roles can't be updated safely", user.ID))
+	}
+	for _, e := range user.ScopeRoles {
+		if e.RoleID == "" {
+			return uhttp.WrapErrors(codes.FailedPrecondition,
+				fmt.Sprintf("baton-sentinel-one: user %s has a role without an ID on scope %q, so their roles can't be updated safely", user.ID, e.ID))
+		}
+	}
+	return nil
+}
+
 // grantScopeRole adds the role on the scope to the user's scopeRoles through a read-modify-write.
 // It returns true when the user already held the role, in which case nothing is written.
 func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGrantTarget) (bool, error) {
@@ -116,6 +132,10 @@ func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGran
 			fmt.Sprintf("baton-sentinel-one: user %s has %s scope and cannot be granted a %s-level role", t.userID, user.Scope, t.scopeType))
 	}
 
+	if err := checkRewritable(user); err != nil {
+		return false, err
+	}
+
 	// UNVERIFIED (Phase 0 Q8): users with source sso or scim may be managed by the IdP; no guard until confirmed.
 
 	// UNVERIFIED (Phase 0 Q4): one role per scope is assumed, so upsertScopeRole replaces any other role on it.
@@ -132,7 +152,7 @@ func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGran
 	}
 
 	scopeRoles := upsertScopeRole(user.ScopeRoles, t.scopeID, t.roleID)
-	if err := client.UpdateUserScopeRoles(ctx, t.userID, scopeRoles); err != nil {
+	if err := client.UpdateUserScopeRoles(ctx, t.userID, user.Scope, scopeRoles); err != nil {
 		return false, fmt.Errorf("baton-sentinel-one: failed to grant role %s on %s %s to user %s: %w",
 			t.roleID, t.scopeType, t.scopeID, t.userID, err)
 	}
@@ -152,6 +172,10 @@ func revokeScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGra
 		return true, nil
 	}
 
+	if err := checkRewritable(user); err != nil {
+		return false, err
+	}
+
 	scopeRoles := removeScopeRole(user.ScopeRoles, t.scopeID, t.roleID)
 	// UNVERIFIED (Phase 0 Q5): a user without any role is not confirmed to be allowed.
 	if len(scopeRoles) == 0 {
@@ -160,7 +184,7 @@ func revokeScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGra
 	}
 
 	// UNVERIFIED (Phase 0 Q3): PUT is assumed to replace scopeRoles, so omitting the entry removes it.
-	if err := client.UpdateUserScopeRoles(ctx, t.userID, scopeRoles); err != nil {
+	if err := client.UpdateUserScopeRoles(ctx, t.userID, user.Scope, scopeRoles); err != nil {
 		return false, fmt.Errorf("baton-sentinel-one: failed to revoke role %s on %s %s from user %s: %w",
 			t.roleID, t.scopeType, t.scopeID, t.userID, err)
 	}

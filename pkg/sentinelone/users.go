@@ -98,16 +98,16 @@ func (c *Client) CreateUser(ctx context.Context, user CreateUserRequest) (*User,
 	return &res.Data, nil
 }
 
-// UpdateUserScopeRoles replaces the user's whole scopeRoles list.
+// UpdateUserScopeRoles replaces the user's whole scopeRoles list. scope is the user's current scope, which the API requires.
 // PUT /users/{id}; the token's user needs the Admin role at the scopes being changed.
-func (c *Client) UpdateUserScopeRoles(ctx context.Context, userID string, scopeRoles []ScopeRoleAssignment) error {
+func (c *Client) UpdateUserScopeRoles(ctx context.Context, userID, scope string, scopeRoles []ScopeRoleAssignment) error {
 	rawURL, err := c.userURL(userID)
 	if err != nil {
 		return err
 	}
 
 	var res ErrorResponse
-	body := dataEnvelope[UpdateUserRequest]{Data: UpdateUserRequest{ScopeRoles: scopeRoles}}
+	body := dataEnvelope[UpdateUserRequest]{Data: UpdateUserRequest{Scope: scope, ScopeRoles: scopeRoles}}
 	return c.doWrite(ctx, http.MethodPut, rawURL, body, &res)
 }
 

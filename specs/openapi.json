@@ -196,7 +196,13 @@
                 "properties": {
                   "data": {
                     "type": "object",
+                    "required": ["scope"],
                     "properties": {
+                      "scope": {
+                        "type": "string",
+                        "enum": ["tenant", "account", "site"],
+                        "description": "The user's current scope."
+                      },
                       "scopeRoles": { "type": "array", "items": { "$ref": "#/components/schemas/ScopeRoleAssignment" } }
                     }
                   }
