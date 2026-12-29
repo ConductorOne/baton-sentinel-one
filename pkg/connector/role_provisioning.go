@@ -156,33 +156,36 @@ func rewriteBlocker(user *userRoles, t *roleGrantTarget) string {
 }
 
 // grantScopeRole adds the role on the scope to the user's scopeRoles through a read-modify-write.
-// It returns true when the user already held the role, in which case nothing is written.
+// It returns the roles it replaced on the scope, and true when the user already held the role, in which case
+// nothing is written.
 // Deliberate refusals are returned as cancelled grants, so C1 shows the reason instead of a connector failure.
-func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGrantTarget) (bool, error) {
+func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGrantTarget) ([]string, bool, error) {
 	user, err := getUserRoles(ctx, client, t)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 
 	// UNVERIFIED (Phase 0 Q4/R2): a scopeRoles entry's "id" is assumed to be the account or site ID.
 	if hasScopeRole(user.scopeRoles, t.scopeID, t.roleID) {
-		return true, nil
+		return nil, true, nil
 	}
 
 	if reason := rewriteBlocker(user, t); reason != "" {
-		return false, grant.NewErrGrantCancelled(reason)
+		return nil, false, grant.NewErrGrantCancelled(reason)
 	}
 
 	// UNVERIFIED (Phase 0 Q4): mixing account- and site-level roles on one user is not confirmed, so it is refused.
 	if user.scope != t.scopeType {
-		return false, grant.NewErrGrantCancelled(fmt.Sprintf("%s has %s scope and cannot be granted a role at %s level", t.userLabel(), user.scope, t.scopeType))
+		return nil, false, grant.NewErrGrantCancelled(fmt.Sprintf("%s has %s scope and cannot be granted a role at %s level", t.userLabel(), user.scope, t.scopeType))
 	}
 
 	// UNVERIFIED (Phase 0 Q8): users with source sso or scim may be managed by the IdP; no guard until confirmed.
 
 	// UNVERIFIED (Phase 0 Q4): one role per scope is assumed, so upsertScopeRole replaces any other role on it.
+	var replacedRoleIDs []string
 	for _, e := range rolesOnScope(user.scopeRoles, t.scopeID) {
-		// Warn: this implicitly revokes another binding, which ConductorOne only sees on the next sync.
+		replacedRoleIDs = append(replacedRoleIDs, e.RoleID)
+		// Warn: this implicitly revokes another binding.
 		// It fires once per grant, so it needs no sampling.
 		ctxzap.Extract(ctx).Warn("baton-sentinel-one: granting role replaces the existing role on the scope",
 			zap.String("user_type", t.userType),
@@ -196,10 +199,10 @@ func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGran
 
 	scopeRoles := upsertScopeRole(user.scopeRoles, t.scopeID, t.roleID)
 	if err := updateUserRoles(ctx, client, t, user.scope, scopeRoles); err != nil {
-		return false, fmt.Errorf("failed to grant role %s on %s %s to %s: %w",
+		return nil, false, fmt.Errorf("failed to grant role %s on %s %s to %s: %w",
 			t.roleID, t.scopeType, t.scopeID, t.userLabel(), err)
 	}
-	return false, nil
+	return replacedRoleIDs, false, nil
 }
 
 // fallbackRole returns the role that replaces the user's last role. It refuses when that last role is

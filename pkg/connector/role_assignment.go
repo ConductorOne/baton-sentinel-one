@@ -3,25 +3,74 @@ package connector
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/pagination"
+	"github.com/conductorone/baton-sdk/pkg/session"
 	ent "github.com/conductorone/baton-sdk/pkg/types/entitlement"
 	grant "github.com/conductorone/baton-sdk/pkg/types/grant"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
+	"github.com/conductorone/baton-sdk/pkg/types/sessions"
 	"github.com/conductorone/baton-sentinel-one/pkg/sentinelone"
+	"google.golang.org/protobuf/types/known/structpb"
 )
 
 var (
 	_ connectorbuilder.ResourceSyncerV2             = (*roleAssignmentResourceType)(nil)
-	_ connectorbuilder.StaticEntitlementSyncerV2    = (*roleAssignmentResourceType)(nil)
 	_ connectorbuilder.ResourceProvisionerV2Limited = (*roleAssignmentResourceType)(nil)
 )
 
 // ConductorOne uses this exact slug when it requests a role on a scope.
 const roleAssignmentEntitlement = "assigned"
+
+const (
+	// The SDK fails a sync when an exclusion group has more entitlements than this.
+	maxExclusionGroupSize = 50
+	// ungroupedProfileKey marks the bindings left out of their scope's exclusion group because it is full.
+	ungroupedProfileKey = "outside_exclusion_group"
+)
+
+// roleExclusionGroup is shared by the bindings of one account or site, where a user holds a single role.
+// It sets no default, because Revoke already moves the user to the fallback role.
+func roleExclusionGroup(scope *v2.ResourceId) string {
+	return fmt.Sprintf("%s-role:%s", scope.GetResourceType(), scope.GetResource())
+}
+
+// limitExclusionGroup marks the bindings that don't fit in their scope's exclusion group.
+// The session store keeps the IDs of the bindings that do, so a retried page marks the same ones.
+func limitExclusionGroup(ctx context.Context, store sessions.SessionStore, scope *v2.ResourceId, bindings []*v2.Resource) error {
+	if len(bindings) == 0 {
+		return nil
+	}
+
+	key := "exclusion-group:" + roleExclusionGroup(scope)
+	members, _, err := session.GetJSON[[]string](ctx, store, key)
+	if err != nil {
+		return fmt.Errorf("baton-sentinel-one: failed to read the exclusion group of %s %s from the session store: %w", scope.ResourceType, scope.Resource, err)
+	}
+
+	saved := len(members)
+	for _, b := range bindings {
+		switch {
+		case slices.Contains(members, b.GetId().GetResource()):
+		case len(members) < maxExclusionGroupSize:
+			members = append(members, b.GetId().GetResource())
+		default:
+			rs.GetProfile(b).GetFields()[ungroupedProfileKey] = structpb.NewBoolValue(true)
+		}
+	}
+	if len(members) == saved {
+		return nil
+	}
+
+	if err := session.SetJSON(ctx, store, key, members); err != nil {
+		return fmt.Errorf("baton-sentinel-one: failed to save the exclusion group of %s %s to the session store: %w", scope.ResourceType, scope.Resource, err)
+	}
+	return nil
+}
 
 // roleAssignmentResourceType syncs role-on-scope bindings (a role held on one account or site).
 // Bindings are discovered from the scopeRoles of the scope's principals, so only assigned pairs are synced.
@@ -95,10 +144,8 @@ func roleAssignmentResource(entry sentinelone.Role, scope *v2.ResourceId) (*v2.R
 		"scope_id":   scope.Resource,
 	}
 
-	displayName := fmt.Sprintf("%s on %s %s", roleName, scope.ResourceType, scopeName(entry, scope))
-
 	return rs.NewScopeBindingResource(
-		displayName,
+		fmt.Sprintf("%s on %s %s", roleName, scope.ResourceType, scopeName(entry, scope)),
 		resourceTypeRoleAssignment,
 		roleAssignmentID(entry.RoleID, scope.Resource),
 		[]rs.ScopeBindingTraitOption{
@@ -107,8 +154,6 @@ func roleAssignmentResource(entry sentinelone.Role, scope *v2.ResourceId) (*v2.R
 		},
 		rs.WithParentResourceID(scope),
 		rs.WithResourceProfile(profile),
-		// The SDK copies this description to the binding's entitlement; see StaticEntitlements.
-		rs.WithDescription(fmt.Sprintf("%s in SentinelOne", displayName)),
 	)
 }
 
@@ -185,6 +230,10 @@ func (r *roleAssignmentResourceType) List(ctx context.Context, parentID *v2.Reso
 		return nil, nil, err
 	}
 
+	if err := limitExclusionGroup(ctx, opts.Session, parentID, rv); err != nil {
+		return nil, nil, err
+	}
+
 	pageToken, err := bag.Marshal()
 	if err != nil {
 		return nil, nil, err
@@ -193,26 +242,25 @@ func (r *roleAssignmentResourceType) List(ctx context.Context, parentID *v2.Reso
 	return rv, &rs.SyncOpResults{NextPageToken: pageToken}, nil
 }
 
-// Entitlements returns nothing: the type skips per-resource entitlements in favor of StaticEntitlements.
-func (r *roleAssignmentResourceType) Entitlements(_ context.Context, _ *v2.Resource, _ rs.SyncOpAttrs) ([]*v2.Entitlement, *rs.SyncOpResults, error) {
-	return nil, &rs.SyncOpResults{}, nil
-}
-
-// StaticEntitlements declares the entitlement every binding has. The display name and description are left
-// empty so the SDK fills them in from each binding.
-func (r *roleAssignmentResourceType) StaticEntitlements(_ context.Context, _ rs.SyncOpAttrs) ([]*v2.Entitlement, *rs.SyncOpResults, error) {
+// Entitlements is called per binding rather than declared once for the type, because each scope has its own exclusion group.
+func (r *roleAssignmentResourceType) Entitlements(_ context.Context, resource *v2.Resource, _ rs.SyncOpAttrs) ([]*v2.Entitlement, *rs.SyncOpResults, error) {
 	if !r.enabled {
 		return nil, &rs.SyncOpResults{}, nil
 	}
-	return []*v2.Entitlement{
-		ent.NewAssignmentEntitlement(
-			nil,
-			roleAssignmentEntitlement,
-			ent.WithGrantableTo(resourceTypeUser, resourceTypeServiceUser),
-			// The constructor defaults the name to the slug, which would replace each binding's own name.
-			ent.WithDisplayName(""),
-		),
-	}, &rs.SyncOpResults{}, nil
+	trait, err := rs.GetScopeBindingTrait(resource)
+	if err != nil {
+		return nil, nil, fmt.Errorf("baton-sentinel-one: role assignment %s: %w", resource.Id.Resource, err)
+	}
+
+	opts := []ent.EntitlementOption{
+		ent.WithGrantableTo(resourceTypeUser, resourceTypeServiceUser),
+		ent.WithDisplayName(resource.DisplayName),
+		ent.WithDescription(fmt.Sprintf("%s in SentinelOne", resource.DisplayName)),
+	}
+	if !rs.GetProfile(resource).GetFields()[ungroupedProfileKey].GetBoolValue() {
+		opts = append(opts, ent.WithExclusionGroup(roleExclusionGroup(trait.GetScopeResourceId())))
+	}
+	return []*v2.Entitlement{ent.NewAssignmentEntitlement(resource, roleAssignmentEntitlement, opts...)}, &rs.SyncOpResults{}, nil
 }
 
 func (r *roleAssignmentResourceType) Grants(ctx context.Context, resource *v2.Resource, opts rs.SyncOpAttrs) ([]*v2.Grant, *rs.SyncOpResults, error) {
@@ -297,7 +345,7 @@ func (r *roleAssignmentResourceType) Grant(ctx context.Context, principal *v2.Re
 		return nil, nil, err
 	}
 
-	alreadyGranted, err := grantScopeRole(ctx, r.client, target)
+	replacedRoleIDs, alreadyGranted, err := grantScopeRole(ctx, r.client, target)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -306,7 +354,13 @@ func (r *roleAssignmentResourceType) Grant(ctx context.Context, principal *v2.Re
 	if alreadyGranted {
 		return grants, annotations.New(&v2.GrantAlreadyExists{}), nil
 	}
-	return grants, nil, nil
+
+	var annos annotations.Annotations
+	for _, roleID := range replacedRoleIDs {
+		replaced := &v2.Resource{Id: &v2.ResourceId{ResourceType: resourceTypeRoleAssignment.Id, Resource: roleAssignmentID(roleID, target.scopeID)}}
+		annos = grant.AppendGrantReplaced(annos, grant.NewGrant(replaced, roleAssignmentEntitlement, principal.GetId()).GetId())
+	}
+	return grants, annos, nil
 }
 
 // Revoke removes the binding's role on the binding's account or site from a console or service user.

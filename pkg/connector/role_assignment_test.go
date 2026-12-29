@@ -2,14 +2,19 @@ package connector
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
+	"github.com/conductorone/baton-sdk/pkg/pagination"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -122,6 +127,10 @@ func TestSyncFlagOn(t *testing.T) {
 				t.Errorf("binding %s entitlement name = %q, description = %q", e.Resource.Id.Resource, e.DisplayName, e.Description)
 			}
 			entsPerBinding[e.Resource.Id.Resource]++
+			wantGroup := strings.Replace(wantBindings[e.Resource.Id.Resource].parent, ":", "-role:", 1)
+			if got := exclusionGroup(t, e); got != wantGroup {
+				t.Errorf("binding %s exclusion group = %q, want %q", e.Resource.Id.Resource, got, wantGroup)
+			}
 		case resourceTypeRole.Id:
 			t.Errorf("legacy role entitlement emitted: %s", e.Id)
 		}
@@ -211,10 +220,10 @@ func TestRoleAssignmentRegisteredButInertWhenFlagOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ents, results, err := off.StaticEntitlements(ctx, rs.SyncOpAttrs{})
+	ents, results, err := off.Entitlements(ctx, binding, rs.SyncOpAttrs{})
 	next = resultsToken(results)
 	if err != nil || len(ents) != 0 || next != "" {
-		t.Errorf("StaticEntitlements with use-rbac off = %d, next %q, err %v; want none", len(ents), next, err)
+		t.Errorf("Entitlements with use-rbac off = %d, next %q, err %v; want none", len(ents), next, err)
 	}
 	grants, results, err := off.Grants(ctx, binding, rs.SyncOpAttrs{})
 	next = resultsToken(results)
@@ -259,5 +268,70 @@ func TestProvisionCapabilityFollowsUseRBAC(t *testing.T) {
 		if !found {
 			t.Errorf("use-rbac=%v: role_assignment is missing from the capabilities", useRBAC)
 		}
+	}
+}
+
+// exclusionGroup returns the entitlement's exclusion group ID, or "" when it has none.
+func exclusionGroup(t *testing.T, e *v2.Entitlement) string {
+	t.Helper()
+	group := &v2.EntitlementExclusionGroup{}
+	annos := annotations.Annotations(e.Annotations)
+	if _, err := annos.Pick(group); err != nil {
+		t.Fatal(err)
+	}
+	return group.GetExclusionGroupId()
+}
+
+func TestExclusionGroupStaysWithinSDKLimit(t *testing.T) {
+	const roles, pageSize = 60, 20
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		users := []map[string]any{}
+		next := ""
+		if strings.HasSuffix(r.URL.Path, "/users") {
+			start, _ := strconv.Atoi(r.URL.Query().Get("cursor"))
+			for i := start; i < start+pageSize; i++ {
+				users = append(users, testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, strconv.Itoa(i+1))))
+			}
+			if start+pageSize < roles {
+				next = strconv.Itoa(start + pageSize)
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": users, "pagination": map[string]any{"nextCursor": next}})
+	}))
+	t.Cleanup(srv.Close)
+
+	ctx := context.Background()
+	b := newTestRoleAssignmentBuilder(t, srv.URL)
+	account := &v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: testAccountID}
+
+	store := newTestSessionStore()
+	bindings, grouped, token := 0, 0, ""
+	for {
+		attrs := rs.SyncOpAttrs{Session: store, PageToken: pagination.Token{Token: token}}
+		first, _, err := b.List(ctx, account, attrs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// A retried page must return the same bindings with the same marks.
+		res, results, err := b.List(ctx, account, attrs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.EqualFunc(first, res, func(a, b *v2.Resource) bool { return proto.Equal(a, b) }) {
+			t.Fatalf("page %q changed when retried", token)
+		}
+		for _, r := range res {
+			bindings++
+			if exclusionGroup(t, bindingEntitlement(t, r)) != "" {
+				grouped++
+			}
+		}
+		if token = results.NextPageToken; token == "" {
+			break
+		}
+	}
+	if bindings != roles || grouped != maxExclusionGroupSize {
+		t.Errorf("got %d bindings with %d in the exclusion group, want %d and %d", bindings, grouped, roles, maxExclusionGroupSize)
 	}
 }

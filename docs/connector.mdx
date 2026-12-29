@@ -59,7 +59,7 @@ When the setting is on, keep in mind:
 
 With the setting on, C1 can grant and revoke role assignments for users and service users, including roles on an account or site that nobody holds yet. C1 follows these rules for both:
 
-- C1 assigns one role per account or site to each user. Requesting a different role on the same account or site replaces the user's current role there.
+- C1 assigns one role per account or site to each user. Requesting a different role on the same account or site replaces the user's current role there. Role assignments on the same account or site are mutually exclusive in C1, for up to 50 roles in use on each.
 - C1 doesn't change whether a user works at the account level or the site level. For example, a request for a role on a site fails if the user's roles are on accounts. Users with a tenant-level role can't be given role assignments.
 - When you remove a user's last role, C1 moves the user to SentinelOne's built-in **Viewer** role on the same account or site, so they keep that access there. C1 shows the Viewer role assignment after the next sync. The user's earlier role isn't restored, even if a C1 request replaced it.
 - If a user's last role is a custom role with fewer permissions than Viewer, **removing it increases their access**.

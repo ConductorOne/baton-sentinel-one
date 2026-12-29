@@ -66,8 +66,6 @@ var (
 		Traits: []v2.ResourceType_Trait{
 			v2.ResourceType_TRAIT_SCOPE_BINDING,
 		},
-		// The entitlement is the same for every binding, so StaticEntitlements declares it once for the type.
-		Annotations: annotations.New(&v2.SkipEntitlements{}),
 	}
 )
 

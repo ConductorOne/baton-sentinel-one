@@ -16,7 +16,6 @@ import (
 	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/pagination"
-	ent "github.com/conductorone/baton-sdk/pkg/types/entitlement"
 	"github.com/conductorone/baton-sdk/pkg/types/grant"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"google.golang.org/grpc/codes"
@@ -173,7 +172,11 @@ func jitBinding(t *testing.T, resourceID, roleType, roleID, scopeType, scopeID s
 
 func bindingEntitlement(t *testing.T, binding *v2.Resource) *v2.Entitlement {
 	t.Helper()
-	return ent.NewAssignmentEntitlement(binding, roleAssignmentEntitlement)
+	ents, _, err := roleAssignmentBuilder(nil, true).Entitlements(context.Background(), binding, rs.SyncOpAttrs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ents[0]
 }
 
 func userPrincipal(id string) *v2.Resource {
@@ -374,6 +377,7 @@ func TestRoleAssignmentGrant(t *testing.T) {
 		user          map[string]any
 		wantDeclined  string
 		wantAnnotated bool
+		wantReplaced  string
 		wantPuts      []string
 	}{
 		{
@@ -387,9 +391,10 @@ func TestRoleAssignmentGrant(t *testing.T) {
 			wantAnnotated: true,
 		},
 		{
-			name:     "replaces another role on the same scope",
-			user:     testUser(scopeTypeAccount, scopeRoleJSON("1002", "12"), scopeRoleJSON(testAccountID, testOtherRole)),
-			wantPuts: []string{`{"data":{"scope":"account","scopeRoles":[{"id":"1002","roleId":"12"},{"id":"1001","roleId":"10"}]}}`},
+			name:         "replaces another role on the same scope",
+			wantReplaced: testOtherRole,
+			user:         testUser(scopeTypeAccount, scopeRoleJSON("1002", "12"), scopeRoleJSON(testAccountID, testOtherRole)),
+			wantPuts:     []string{`{"data":{"scope":"account","scopeRoles":[{"id":"1002","roleId":"12"},{"id":"1001","roleId":"10"}]}}`},
 		},
 		{
 			name:         "user scope differs from binding scope",
@@ -450,6 +455,19 @@ func TestRoleAssignmentGrant(t *testing.T) {
 				}
 				if hasAnnotation(annos, &v2.GrantAlreadyExists{}) != tt.wantAnnotated {
 					t.Errorf("GrantAlreadyExists = %v, want %v", !tt.wantAnnotated, tt.wantAnnotated)
+				}
+				wantReplacedID := ""
+				if tt.wantReplaced != "" {
+					// The ID must be the one sync emits for the replaced role, or C1 can't match it.
+					synced := syncedBinding(t, tt.wantReplaced, scopeTypeAccount, testAccountID)
+					wantReplacedID = grant.NewGrant(synced, roleAssignmentEntitlement, &v2.ResourceId{ResourceType: userType.Id, Resource: testUserID}).GetId()
+				}
+				replaced := &v2.GrantReplaced{}
+				if _, err := annos.Pick(replaced); err != nil {
+					t.Fatal(err)
+				}
+				if replaced.GetReplacedGrantId() != wantReplacedID {
+					t.Errorf("replaced grant = %q, want %q", replaced.GetReplacedGrantId(), wantReplacedID)
 				}
 				if len(grants) != 1 {
 					t.Fatalf("got %d grants, want 1", len(grants))
