@@ -90,3 +90,33 @@ func TestGetAccounts_ValidJSON(t *testing.T) {
 		t.Errorf("expected empty cursor, got %q", cursor)
 	}
 }
+
+func TestListLimit(t *testing.T) {
+	tests := []struct {
+		name   string
+		params ParamsMap
+		want   string
+	}{
+		{"sets the default", ParamsMap{"cursor": "abc"}, "500"},
+		{"keeps the caller's limit", ParamsMap{"limit": "1"}, "1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got []string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				got = r.URL.Query()["limit"]
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"data":[],"pagination":{}}`))
+			}))
+			defer server.Close()
+
+			client := NewClient(server.Client(), server.URL+"/", "test-token")
+			if _, _, err := client.GetUsers(context.Background(), tt.params); err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != 1 || got[0] != tt.want {
+				t.Errorf("limit = %v, want [%s]", got, tt.want)
+			}
+		})
+	}
+}

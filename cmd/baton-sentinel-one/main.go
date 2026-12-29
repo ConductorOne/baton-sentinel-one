@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
-	cfg "github.com/conductorone/baton-sentinel-one/pkg/config"
-	"github.com/conductorone/baton-sentinel-one/pkg/connector"
 	"github.com/conductorone/baton-sdk/pkg/cli"
 	"github.com/conductorone/baton-sdk/pkg/config"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/connectorrunner"
+	cfg "github.com/conductorone/baton-sentinel-one/pkg/config"
+	"github.com/conductorone/baton-sentinel-one/pkg/connector"
 )
 
 var version = "dev"
@@ -23,18 +23,18 @@ func main() {
 		version,
 		cfg.Config,
 		newConnector,
-		connectorrunner.WithDefaultCapabilitiesConnectorBuilderV2(&connector.SentinelOne{}),
+		connectorrunner.WithDefaultCapabilitiesConnectorBuilderV2(connector.NewForCapabilities()),
 		connectorrunner.WithSessionStoreEnabled(),
 	)
 }
 
-func newConnector(ctx context.Context, c *cfg.Sentinelone, _ *cli.ConnectorOpts) (connectorbuilder.ConnectorBuilderV2, []connectorbuilder.Opt, error) {
+func newConnector(ctx context.Context, c *cfg.Sentinelone, opts *cli.ConnectorOpts) (connectorbuilder.ConnectorBuilderV2, []connectorbuilder.Opt, error) {
 	baseURL := c.ManagementConsoleUrl
 	if c.BaseUrl != "" {
 		baseURL = c.BaseUrl
 	}
 
-	sentineloneConnector, err := connector.New(ctx, baseURL, c.ApiToken)
+	sentineloneConnector, err := connector.New(ctx, baseURL, c.ApiToken, c.UseRbac, opts)
 	if err != nil {
 		return nil, nil, fmt.Errorf("baton-sentinel-one: failed to create connector: %w", err)
 	}

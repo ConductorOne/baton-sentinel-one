@@ -19,6 +19,15 @@
       {
         "annotations": [
           {
+            "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlements"
+          }
+        ],
+        "display_name": "Role Assignment",
+        "id": "role_assignment"
+      },
+      {
+        "annotations": [
+          {
             "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlementsAndGrants"
           }
         ],
@@ -162,24 +171,7 @@
     "request_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
     "next_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"token\":\"c2\",\"type\":\"service_user\"}}",
     "annotations": [],
-    "items": [
-      {
-        "annotations": [
-          {
-            "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-          }
-        ],
-        "display_name": "Viewer",
-        "id": {
-          "resource": "r-viewer",
-          "resource_type": "role"
-        },
-        "profile": {
-          "role_id": "r-viewer",
-          "role_name": "Viewer"
-        }
-      }
-    ]
+    "items": []
   },
   {
     "call": "ListResources",
@@ -203,22 +195,6 @@
           "role_id": "r-custom",
           "role_name": "Custom SOC"
         }
-      },
-      {
-        "annotations": [
-          {
-            "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-          }
-        ],
-        "display_name": "Admin",
-        "id": {
-          "resource": "r-admin",
-          "resource_type": "role"
-        },
-        "profile": {
-          "role_id": "r-admin",
-          "role_name": "Admin"
-        }
       }
     ]
   },
@@ -228,40 +204,7 @@
     "request_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
     "next_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
     "annotations": [],
-    "items": [
-      {
-        "annotations": [
-          {
-            "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-          }
-        ],
-        "display_name": "Admin",
-        "id": {
-          "resource": "r-admin",
-          "resource_type": "role"
-        },
-        "profile": {
-          "role_id": "r-admin",
-          "role_name": "Admin"
-        }
-      },
-      {
-        "annotations": [
-          {
-            "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-          }
-        ],
-        "display_name": "Custom SOC",
-        "id": {
-          "resource": "r-custom",
-          "resource_type": "role"
-        },
-        "profile": {
-          "role_id": "r-custom",
-          "role_name": "Custom SOC"
-        }
-      }
-    ]
+    "items": []
   },
   {
     "call": "ListResources",
@@ -269,40 +212,15 @@
     "request_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
     "next_page_token": "",
     "annotations": [],
-    "items": [
-      {
-        "annotations": [
-          {
-            "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-          }
-        ],
-        "display_name": "Admin",
-        "id": {
-          "resource": "r-admin",
-          "resource_type": "role"
-        },
-        "profile": {
-          "role_id": "r-admin",
-          "role_name": "Admin"
-        }
-      },
-      {
-        "annotations": [
-          {
-            "@type": "type.googleapis.com/c1.connector.v2.RoleTrait"
-          }
-        ],
-        "display_name": "Custom SOC",
-        "id": {
-          "resource": "r-custom",
-          "resource_type": "role"
-        },
-        "profile": {
-          "role_id": "r-custom",
-          "role_name": "Custom SOC"
-        }
-      }
-    ]
+    "items": []
+  },
+  {
+    "call": "ListResources",
+    "resource_type_id": "role_assignment",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
   },
   {
     "call": "ListResources",
@@ -512,17 +430,6 @@
           "resource": "a1",
           "resource_type": "account"
         }
-      },
-      {
-        "display_name": "Site Two",
-        "id": {
-          "resource": "s2",
-          "resource_type": "site"
-        },
-        "parent_resource_id": {
-          "resource": "a1",
-          "resource_type": "account"
-        }
       }
     ]
   },
@@ -535,9 +442,9 @@
     "annotations": [],
     "items": [
       {
-        "display_name": "Site Three",
+        "display_name": "Site Two",
         "id": {
-          "resource": "s3",
+          "resource": "s2",
           "resource_type": "site"
         },
         "parent_resource_id": {
@@ -597,38 +504,6 @@
     "resource_type_id": "site",
     "parent": "account/a2",
     "request_page_token": "",
-    "next_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"site\"}}",
-    "annotations": [],
-    "items": [
-      {
-        "display_name": "Site One",
-        "id": {
-          "resource": "s1",
-          "resource_type": "site"
-        },
-        "parent_resource_id": {
-          "resource": "a2",
-          "resource_type": "account"
-        }
-      },
-      {
-        "display_name": "Site Two",
-        "id": {
-          "resource": "s2",
-          "resource_type": "site"
-        },
-        "parent_resource_id": {
-          "resource": "a2",
-          "resource_type": "account"
-        }
-      }
-    ]
-  },
-  {
-    "call": "ListResources",
-    "resource_type_id": "site",
-    "parent": "account/a2",
-    "request_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"site\"}}",
     "next_page_token": "",
     "annotations": [],
     "items": [
@@ -2166,6 +2041,24 @@
   },
   {
     "call": "ListEntitlements",
+    "resource_type_id": "service_user",
+    "resource_id": "service_user/su1",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListGrants",
+    "resource_type_id": "service_user",
+    "resource_id": "service_user/su1",
+    "request_page_token": "",
+    "next_page_token": "",
+    "annotations": [],
+    "items": []
+  },
+  {
+    "call": "ListEntitlements",
     "resource_type_id": "site",
     "resource_id": "site/s3",
     "request_page_token": "",
@@ -2210,7 +2103,7 @@
             "resource_type": "site"
           },
           "parent_resource_id": {
-            "resource": "a1",
+            "resource": "a2",
             "resource_type": "account"
           }
         },
@@ -2241,24 +2134,6 @@
     "resource_type_id": "site",
     "resource_id": "site/s3",
     "request_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
-    "next_page_token": "",
-    "annotations": [],
-    "items": []
-  },
-  {
-    "call": "ListEntitlements",
-    "resource_type_id": "service_user",
-    "resource_id": "service_user/su1",
-    "request_page_token": "",
-    "next_page_token": "",
-    "annotations": [],
-    "items": []
-  },
-  {
-    "call": "ListGrants",
-    "resource_type_id": "service_user",
-    "resource_id": "service_user/su1",
-    "request_page_token": "",
     "next_page_token": "",
     "annotations": [],
     "items": []

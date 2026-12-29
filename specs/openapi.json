@@ -315,7 +315,7 @@
     },
     "parameters": {
       "cursor": { "name": "cursor", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Value of pagination.nextCursor from the previous page; pagination ends when it is empty." },
-      "limit": { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "maximum": 1000 } },
+      "limit": { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "maximum": 1000 }, "description": "The connector sends 500, or 1 when validating credentials." },
       "skipCount": { "name": "skipCount", "in": "query", "required": false, "schema": { "type": "boolean", "default": true }, "description": "Always sent as true by the connector." },
       "accountIds": { "name": "accountIds", "in": "query", "required": false, "schema": { "type": "string" } },
       "siteIds": { "name": "siteIds", "in": "query", "required": false, "schema": { "type": "string" } },

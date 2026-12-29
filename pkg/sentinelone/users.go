@@ -53,7 +53,7 @@ func (c *Client) FindUserByEmail(ctx context.Context, email string) (*User, erro
 
 	page := ""
 	for {
-		params := ParamsMap{"email": email, "limit": "1000"}
+		params := ParamsMap{"email": email}
 		if page != "" {
 			params["cursor"] = page
 		}

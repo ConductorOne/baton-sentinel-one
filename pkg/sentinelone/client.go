@@ -104,6 +104,12 @@ const (
 	rolesEndpoint        = "rbac/roles"
 )
 
+const (
+	limitParam = "limit"
+	// defaultPageSize is half the API maximum of 1000, because user rows carry all their scopeRoles and can be large.
+	defaultPageSize = "500"
+)
+
 func NewClient(httpClient *http.Client, baseUrl, token string) *Client {
 	return &Client{
 		httpClient: uhttp.NewBaseHttpClient(httpClient),
@@ -242,6 +248,11 @@ func createParams(params ParamsMap) url.Values {
 
 	for k, v := range params {
 		urlParams.Add(k, v)
+	}
+
+	// Without a limit the API returns small pages, which multiplies the calls per sync.
+	if !urlParams.Has(limitParam) {
+		urlParams.Set(limitParam, defaultPageSize)
 	}
 
 	// this will speed up the execution time.

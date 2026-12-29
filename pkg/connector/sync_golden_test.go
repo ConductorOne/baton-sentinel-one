@@ -16,7 +16,6 @@ import (
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/pagination"
-	"github.com/conductorone/baton-sdk/pkg/session"
 	"github.com/conductorone/baton-sdk/pkg/types"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -191,12 +190,11 @@ func newGoldenHarness(t *testing.T) *goldenHarness {
 	fixture := newFixtureServer(t)
 	t.Cleanup(fixture.Close)
 
-	s1, err := New(ctx, fixture.URL, "token")
+	s1, err := New(ctx, fixture.URL, "token", false, nil)
 	if err != nil {
 		t.Fatalf("creating connector: %v", err)
 	}
-	// Any session store access fails against the no-op store, which proves the syncers do not use it.
-	srv, err := connectorbuilder.NewConnector(ctx, s1, connectorbuilder.WithSessionStore(&session.NoOpSessionStore{}))
+	srv, err := connectorbuilder.NewConnector(ctx, s1, connectorbuilder.WithSessionStore(newTestSessionStore()))
 	if err != nil {
 		t.Fatalf("building connector server: %v", err)
 	}

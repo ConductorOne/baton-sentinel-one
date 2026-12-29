@@ -7,6 +7,7 @@ type Sentinelone struct {
 	ApiToken string `mapstructure:"api-token"`
 	ManagementConsoleUrl string `mapstructure:"management-console-url"`
 	BaseUrl string `mapstructure:"base-url"`
+	UseRbac bool `mapstructure:"use-rbac"`
 }
 
 func (c *Sentinelone) findFieldByTag(tagValue string) (any, bool) {
