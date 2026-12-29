@@ -69,6 +69,8 @@ With `--use-rbac` (`BATON_USE_RBAC=true`), the connector instead syncs `role_ass
 
 The flag defaults to `false` on the command line and for existing connectors. C1 pre-fills it as enabled for new connectors.
 
+Before turning it on for a connector that has already synced to C1, enable the **Role Assignment** resource type in C1 and keep **Account** enabled. C1 does not add new resource types to an existing selection, and without both types the role grants are removed and nothing replaces them. If you use `--sync-resource-types` with `role`, include `role_assignment` and `account` too; otherwise the sync fails in validation.
+
 # Contributing, Support and Issues
 
 We started Baton because we were tired of taking screenshots and manually building spreadsheets. We welcome contributions, and ideas, no matter how small -- our goal is to make identity and permissions sprawl less painful for everyone. If you have questions, problems, or ideas: Please open a Github Issue!

@@ -191,7 +191,7 @@ func newGoldenHarness(t *testing.T) *goldenHarness {
 	fixture := newFixtureServer(t)
 	t.Cleanup(fixture.Close)
 
-	s1, err := New(ctx, fixture.URL, "token", false)
+	s1, err := New(ctx, fixture.URL, "token", false, nil)
 	if err != nil {
 		t.Fatalf("creating connector: %v", err)
 	}

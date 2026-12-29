@@ -4,12 +4,16 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"strings"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/annotations"
+	"github.com/conductorone/baton-sdk/pkg/cli"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/uhttp"
 	"github.com/grpc-ecosystem/go-grpc-middleware/logging/zap/ctxzap"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/conductorone/baton-sentinel-one/pkg/sentinelone"
@@ -20,6 +24,8 @@ const limitKey = "limit"
 type SentinelOne struct {
 	client  *sentinelone.Client
 	useRBAC bool
+	// missingRBACTypes names the types use-rbac needs that a resource type selection with role leaves out.
+	missingRBACTypes []string
 }
 
 var (
@@ -131,6 +137,16 @@ func accountCreationSchema() *v2.ConnectorAccountCreationSchema {
 // Validates that the user has access to all relevant resources.
 // It's not defined which role is needed to fetch all resources so we need to check that user has access to all of them.
 func (s *SentinelOne) Validate(ctx context.Context) (annotations.Annotations, error) {
+	// With use-rbac on, role grants stop syncing. Without role_assignment, or the accounts the assignments are
+	// listed under, nothing replaces them, so fail the sync instead of letting it remove all role access.
+	if s.useRBAC && len(s.missingRBACTypes) > 0 {
+		return nil, status.Errorf(codes.InvalidArgument,
+			"baton-sentinel-one: \"Use RBAC role assignments\" is on but these required resource types aren't selected: %s. "+
+				"This sync would remove all role access; "+
+				"select them in the connector's resource types, or turn \"Use RBAC role assignments\" off",
+			strings.Join(s.missingRBACTypes, ", "))
+	}
+
 	_, _, err := s.client.GetAccounts(ctx, sentinelone.ParamsMap{
 		limitKey: "1",
 	})
@@ -173,8 +189,23 @@ func NewForCapabilities() *SentinelOne {
 	return &SentinelOne{useRBAC: true}
 }
 
-// New returns the SentinelOne connector.
-func New(ctx context.Context, baseUrl, token string, useRBAC bool) (*SentinelOne, error) {
+// missingRBACTypes returns the display names of the types role assignments depend on that opts leaves out.
+// It returns nothing when role itself is not selected, because then there is no role access to lose.
+func missingRBACTypes(opts *cli.ConnectorOpts) []string {
+	if opts == nil || !opts.WillSyncResourceType(resourceTypeRole.Id) {
+		return nil
+	}
+	var missing []string
+	for _, rt := range []*v2.ResourceType{resourceTypeAccount, resourceTypeRoleAssignment} {
+		if !opts.WillSyncResourceType(rt.Id) {
+			missing = append(missing, rt.DisplayName)
+		}
+	}
+	return missing
+}
+
+// New returns the SentinelOne connector. A nil opts means every resource type is synced.
+func New(ctx context.Context, baseUrl, token string, useRBAC bool, opts *cli.ConnectorOpts) (*SentinelOne, error) {
 	httpClient, err := uhttp.NewClient(ctx, uhttp.WithLogger(true, ctxzap.Extract(ctx)))
 	if err != nil {
 		return nil, err
@@ -189,7 +220,8 @@ func New(ctx context.Context, baseUrl, token string, useRBAC bool) (*SentinelOne
 	client := sentinelone.NewClient(httpClient, clientUrl.String(), token)
 
 	return &SentinelOne{
-		client:  client,
-		useRBAC: useRBAC,
+		client:           client,
+		useRBAC:          useRBAC,
+		missingRBACTypes: missingRBACTypes(opts),
 	}, nil
 }

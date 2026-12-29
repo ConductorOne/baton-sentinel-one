@@ -157,7 +157,7 @@ func TestSyncFlagOn(t *testing.T) {
 func TestRoleAssignmentGrantIsUnimplemented(t *testing.T) {
 	ctx := context.Background()
 	srv := newRBACFixtureServer(t)
-	c, err := New(ctx, srv.URL, "test-token", true)
+	c, err := New(ctx, srv.URL, "test-token", true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestRoleAssignmentRegisteredButInertWhenFlagOff(t *testing.T) {
 		}
 	}
 
-	c, err := New(ctx, srv.URL, "test-token", false)
+	c, err := New(ctx, srv.URL, "test-token", false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

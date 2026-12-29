@@ -10,7 +10,7 @@ import (
 
 func newTestSyncers(t *testing.T, ctx context.Context, url string, useRBAC bool) []connectorbuilder.ResourceSyncerV2 {
 	t.Helper()
-	c, err := New(ctx, url, "test-token", useRBAC)
+	c, err := New(ctx, url, "test-token", useRBAC, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
