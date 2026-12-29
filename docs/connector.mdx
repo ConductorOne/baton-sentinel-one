@@ -24,7 +24,7 @@ The SentinelOne connector supports [automatic account provisioning](/product/adm
 - In this table, **Accounts** are SentinelOne accounts (the containers that hold sites). People who sign in to the SentinelOne console are listed as **Users**.
 - Users who only have access at the account level appear under each SentinelOne account they belong to. Users with site-level or global access appear once, without a parent account.
 - The connector can't disable SentinelOne users.
-- Role assignments can be provisioned for console users only, and only when the **Use RBAC role assignments** setting is on. Service users can't be provisioned.
+- Role assignments can be provisioned for users and service users, and only when the **Use RBAC role assignments** setting is on. The connector can't create or delete service users.
 
 ### Account provisioning
 
@@ -57,14 +57,15 @@ When the setting is on, keep in mind:
 
 ### Requesting and removing role assignments
 
-With the setting on, C1 can grant and revoke role assignments for console users, including roles on an account or site that nobody holds yet. C1 follows these rules:
+With the setting on, C1 can grant and revoke role assignments for users and service users, including roles on an account or site that nobody holds yet. C1 follows these rules for both:
 
 - C1 assigns one role per account or site to each user. Requesting a different role on the same account or site replaces the user's current role there.
-- C1 doesn't change whether a user works at the account level or the site level. For example, a request for a role on a site fails if the user's roles are on accounts.
+- C1 doesn't change whether a user works at the account level or the site level. For example, a request for a role on a site fails if the user's roles are on accounts. Users with a tenant-level role can't be given role assignments.
 - When you remove a user's last role, C1 moves the user to SentinelOne's built-in **Viewer** role on the same account or site, so they keep that access there. C1 shows the Viewer role assignment after the next sync. The user's earlier role isn't restored, even if a C1 request replaced it.
 - If a user's last role is a custom role with fewer permissions than Viewer, **removing it increases their access**.
-- C1 doesn't remove the Viewer role when it is the user's last role. To remove all of a user's access, delete the user.
-- The API token needs permission to view and edit users and to view roles.
+- C1 doesn't remove the Viewer role when it is the user's last role. To remove all of a user's access, delete the user. Delete service users in the SentinelOne management console.
+- Removing or replacing a service user's role can **break the integrations that use its API token**. If the connector's own API token belongs to a service user, changing that service user's role can stop C1 from working with SentinelOne.
+- The API token needs permission to view and edit users and service users, and to view roles.
 - Avoid requesting several roles for the same user at the same time. Each change rewrites the user's role list, so simultaneous changes can overwrite each other.
 
 To turn on role assignments for a connector that has already synced, follow these steps in order:

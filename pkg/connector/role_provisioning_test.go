@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 
@@ -31,10 +32,15 @@ const (
 	testViewerID  = "99"
 )
 
-// provisioningServer serves GET and PUT /users/{id} and records every request.
+// userTypes are the principal types a role assignment can be granted to.
+var userTypes = []*v2.ResourceType{resourceTypeUser, resourceTypeServiceUser}
+
+// provisioningServer serves GET and PUT for the test user of one type and records every request.
 type provisioningServer struct {
 	mu        sync.Mutex
 	getStatus int
+	// putStatus makes PUT fail when it isn't 200.
+	putStatus int
 	user      map[string]any
 	// roles is served by GET /rbac/roles; nil makes that request fail.
 	roles       []map[string]any
@@ -44,9 +50,13 @@ type provisioningServer struct {
 	other       []string
 }
 
-func newProvisioningServer(t *testing.T, user map[string]any) (*provisioningServer, *httptest.Server) {
+func newProvisioningServer(t *testing.T, userType *v2.ResourceType, user map[string]any) (*provisioningServer, *httptest.Server) {
 	t.Helper()
-	ps := &provisioningServer{getStatus: http.StatusOK, user: user}
+	ps := &provisioningServer{getStatus: http.StatusOK, putStatus: http.StatusOK, user: user}
+	userPath := "/web/api/v2.1/users/" + testUserID
+	if userType.Id == resourceTypeServiceUser.Id {
+		userPath = "/web/api/v2.1/service-users/" + testUserID
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ps.mu.Lock()
 		defer ps.mu.Unlock()
@@ -61,7 +71,7 @@ func newProvisioningServer(t *testing.T, user map[string]any) (*provisioningServ
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": ps.roles})
 			return
 		}
-		if r.URL.Path != "/web/api/v2.1/users/"+testUserID {
+		if r.URL.Path != userPath {
 			ps.other = append(ps.other, r.Method+" "+r.URL.Path)
 			http.NotFound(w, r)
 			return
@@ -79,6 +89,10 @@ func newProvisioningServer(t *testing.T, user map[string]any) (*provisioningServ
 		case http.MethodPut:
 			b, _ := io.ReadAll(r.Body)
 			ps.puts = append(ps.puts, string(b))
+			if ps.putStatus != http.StatusOK {
+				w.WriteHeader(ps.putStatus)
+				return
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": testUserID}})
 		default:
 			ps.other = append(ps.other, r.Method+" "+r.URL.Path)
@@ -160,11 +174,15 @@ func bindingEntitlement(t *testing.T, binding *v2.Resource) *v2.Entitlement {
 }
 
 func userPrincipal(id string) *v2.Resource {
-	return &v2.Resource{Id: &v2.ResourceId{ResourceType: resourceTypeUser.Id, Resource: id}}
+	return principalOf(resourceTypeUser, id)
+}
+
+func principalOf(userType *v2.ResourceType, id string) *v2.Resource {
+	return &v2.Resource{Id: &v2.ResourceId{ResourceType: userType.Id, Resource: id}}
 }
 
 func TestResolveRoleAssignmentTarget(t *testing.T) {
-	want := roleGrantTarget{userID: testUserID, roleID: testRoleID, scopeType: scopeTypeAccount, scopeID: testAccountID}
+	want := roleGrantTarget{userType: resourceTypeUser.Id, userID: testUserID, roleID: testRoleID, scopeType: scopeTypeAccount, scopeID: testAccountID}
 	validID := roleAssignmentID(testRoleID, testAccountID)
 
 	tests := []struct {
@@ -197,8 +215,8 @@ func TestResolveRoleAssignmentTarget(t *testing.T) {
 			},
 		},
 		{
-			name:      "service user principal",
-			principal: &v2.Resource{Id: &v2.ResourceId{ResourceType: resourceTypeServiceUser.Id, Resource: testUserID}},
+			name:      "principal that is not a user",
+			principal: principalOf(resourceTypeRole, testUserID),
 			entitlement: func(t *testing.T) *v2.Entitlement {
 				return bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID))
 			},
@@ -303,6 +321,17 @@ func TestResolveRoleAssignmentTargetSite(t *testing.T) {
 	}
 }
 
+func TestResolveRoleAssignmentTargetServiceUser(t *testing.T) {
+	ent := bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID))
+	got, err := resolveRoleAssignmentTarget(principalOf(resourceTypeServiceUser, testUserID), ent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.userType != resourceTypeServiceUser.Id || got.userID != testUserID {
+		t.Errorf("target = %+v", *got)
+	}
+}
+
 func assertPuts(t *testing.T, puts []string, want ...string) {
 	t.Helper()
 	if len(puts) != len(want) {
@@ -373,60 +402,62 @@ func TestRoleAssignmentGrant(t *testing.T) {
 		},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			ps, srv := newProvisioningServer(t, tt.user)
-			b := newTestRoleAssignmentBuilder(t, srv.URL)
-			ent := accountEnt(t)
+	for _, userType := range userTypes {
+		for _, tt := range tests {
+			t.Run(userType.Id+"/"+tt.name, func(t *testing.T) {
+				ps, srv := newProvisioningServer(t, userType, tt.user)
+				b := newTestRoleAssignmentBuilder(t, srv.URL)
+				ent := accountEnt(t)
 
-			grants, annos, err := b.Grant(context.Background(), userPrincipal(testUserID), ent)
-			gets, puts, other := ps.requests()
-			if len(other) != 0 {
-				t.Errorf("unexpected requests: %v", other)
-			}
-			if gets != 1 {
-				t.Errorf("got %d GETs, want 1", gets)
-			}
-			assertPuts(t, puts, tt.wantPuts...)
-
-			if tt.wantCode != codes.OK {
-				if status.Code(err) != tt.wantCode {
-					t.Fatalf("error = %v, want %s", err, tt.wantCode)
+				grants, annos, err := b.Grant(context.Background(), principalOf(userType, testUserID), ent)
+				gets, puts, other := ps.requests()
+				if len(other) != 0 {
+					t.Errorf("unexpected requests: %v", other)
 				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("grant: %v", err)
-			}
-			if hasAnnotation(annos, &v2.GrantAlreadyExists{}) != tt.wantAnnotated {
-				t.Errorf("GrantAlreadyExists = %v, want %v", !tt.wantAnnotated, tt.wantAnnotated)
-			}
-			if len(grants) != 1 {
-				t.Fatalf("got %d grants, want 1", len(grants))
-			}
-			g := grants[0]
-			if g.Entitlement.Id != ent.Id || g.Principal.Id.Resource != testUserID || g.Entitlement.Resource.Id.Resource != "10-1001" {
-				t.Errorf("unexpected grant %s", g.Id)
-			}
-		})
+				if gets != 1 {
+					t.Errorf("got %d GETs, want 1", gets)
+				}
+				assertPuts(t, puts, tt.wantPuts...)
+
+				if tt.wantCode != codes.OK {
+					if status.Code(err) != tt.wantCode {
+						t.Fatalf("error = %v, want %s", err, tt.wantCode)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatalf("grant: %v", err)
+				}
+				if hasAnnotation(annos, &v2.GrantAlreadyExists{}) != tt.wantAnnotated {
+					t.Errorf("GrantAlreadyExists = %v, want %v", !tt.wantAnnotated, tt.wantAnnotated)
+				}
+				if len(grants) != 1 {
+					t.Fatalf("got %d grants, want 1", len(grants))
+				}
+				g := grants[0]
+				if g.Entitlement.Id != ent.Id || g.Principal.Id.ResourceType != userType.Id || g.Principal.Id.Resource != testUserID || g.Entitlement.Resource.Id.Resource != "10-1001" {
+					t.Errorf("unexpected grant %s", g.Id)
+				}
+			})
+		}
 	}
 }
 
 func TestRoleAssignmentGrantRejectsWithoutHTTP(t *testing.T) {
-	ps, srv := newProvisioningServer(t, testUser(scopeTypeAccount))
+	ps, srv := newProvisioningServer(t, resourceTypeUser, testUser(scopeTypeAccount))
 	b := newTestRoleAssignmentBuilder(t, srv.URL)
 	ent := bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID))
 
-	serviceUser := &v2.Resource{Id: &v2.ResourceId{ResourceType: resourceTypeServiceUser.Id, Resource: testUserID}}
-	if _, _, err := b.Grant(context.Background(), serviceUser, ent); status.Code(err) != codes.InvalidArgument {
-		t.Errorf("service user grant error = %v, want InvalidArgument", err)
+	notAUser := principalOf(resourceTypeRole, testUserID)
+	if _, _, err := b.Grant(context.Background(), notAUser, ent); status.Code(err) != codes.InvalidArgument {
+		t.Errorf("non-user grant error = %v, want InvalidArgument", err)
 	}
 	bad := bindingEntitlement(t, jitBinding(t, "10-9", resourceTypeRole.Id, testRoleID, scopeTypeAccount, testAccountID))
 	if _, _, err := b.Grant(context.Background(), userPrincipal(testUserID), bad); status.Code(err) != codes.InvalidArgument {
 		t.Errorf("mismatched binding grant error = %v, want InvalidArgument", err)
 	}
-	if _, err := b.Revoke(context.Background(), &v2.Grant{Entitlement: ent, Principal: serviceUser}); status.Code(err) != codes.InvalidArgument {
-		t.Errorf("service user revoke error = %v, want InvalidArgument", err)
+	if _, err := b.Revoke(context.Background(), &v2.Grant{Entitlement: ent, Principal: notAUser}); status.Code(err) != codes.InvalidArgument {
+		t.Errorf("non-user revoke error = %v, want InvalidArgument", err)
 	}
 
 	if gets, puts, other := ps.requests(); gets+len(puts)+len(other) != 0 {
@@ -512,53 +543,90 @@ func TestRoleAssignmentRevoke(t *testing.T) {
 		},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			ps, srv := newProvisioningServer(t, tt.user)
-			if tt.getStatus != 0 {
-				ps.getStatus = tt.getStatus
-			}
-			ps.roles = tt.roles
-			b := newTestRoleAssignmentBuilder(t, srv.URL)
-			ent := bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID))
-
-			annos, err := b.Revoke(context.Background(), &v2.Grant{Entitlement: ent, Principal: userPrincipal(testUserID)})
-			_, puts, other := ps.requests()
-			if len(other) != 0 {
-				t.Errorf("unexpected requests: %v", other)
-			}
-			assertPuts(t, puts, tt.wantPuts...)
-			var wantQueries []string
-			if tt.wantLookup {
-				wantQueries = []string{"Viewer/true"}
-			}
-			if !slices.Equal(ps.roleQueries, wantQueries) {
-				t.Errorf("role lookups = %v, want %v", ps.roleQueries, wantQueries)
-			}
-
-			if tt.wantCode != codes.OK {
-				if status.Code(err) != tt.wantCode {
-					t.Fatalf("error = %v, want %s", err, tt.wantCode)
+	for _, userType := range userTypes {
+		for _, tt := range tests {
+			t.Run(userType.Id+"/"+tt.name, func(t *testing.T) {
+				ps, srv := newProvisioningServer(t, userType, tt.user)
+				if tt.getStatus != 0 {
+					ps.getStatus = tt.getStatus
 				}
-				if hasAnnotation(annos, &v2.GrantAlreadyRevoked{}) {
-					t.Error("an error must not be reported as GrantAlreadyRevoked")
+				ps.roles = tt.roles
+				b := newTestRoleAssignmentBuilder(t, srv.URL)
+				ent := bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID))
+
+				annos, err := b.Revoke(context.Background(), &v2.Grant{Entitlement: ent, Principal: principalOf(userType, testUserID)})
+				_, puts, other := ps.requests()
+				if len(other) != 0 {
+					t.Errorf("unexpected requests: %v", other)
 				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("revoke: %v", err)
-			}
-			if hasAnnotation(annos, &v2.GrantAlreadyRevoked{}) != tt.wantAnnotated {
-				t.Errorf("GrantAlreadyRevoked = %v, want %v", !tt.wantAnnotated, tt.wantAnnotated)
-			}
-		})
+				assertPuts(t, puts, tt.wantPuts...)
+				var wantQueries []string
+				if tt.wantLookup {
+					wantQueries = []string{"Viewer/true"}
+				}
+				if !slices.Equal(ps.roleQueries, wantQueries) {
+					t.Errorf("role lookups = %v, want %v", ps.roleQueries, wantQueries)
+				}
+
+				if tt.wantCode != codes.OK {
+					if status.Code(err) != tt.wantCode {
+						t.Fatalf("error = %v, want %s", err, tt.wantCode)
+					}
+					if hasAnnotation(annos, &v2.GrantAlreadyRevoked{}) {
+						t.Error("an error must not be reported as GrantAlreadyRevoked")
+					}
+					return
+				}
+				if err != nil {
+					t.Fatalf("revoke: %v", err)
+				}
+				if hasAnnotation(annos, &v2.GrantAlreadyRevoked{}) != tt.wantAnnotated {
+					t.Errorf("GrantAlreadyRevoked = %v, want %v", !tt.wantAnnotated, tt.wantAnnotated)
+				}
+			})
+		}
+	}
+}
+
+// A failed update must never be reported as a successful Grant or Revoke.
+func TestRoleAssignmentUpdateFails(t *testing.T) {
+	ctx := context.Background()
+	statuses := map[int]codes.Code{
+		http.StatusBadRequest:         codes.InvalidArgument,
+		http.StatusForbidden:          codes.PermissionDenied,
+		http.StatusNotFound:           codes.NotFound,
+		http.StatusConflict:           codes.AlreadyExists,
+		http.StatusServiceUnavailable: codes.Unavailable,
+	}
+
+	for _, userType := range userTypes {
+		for httpStatus, wantCode := range statuses {
+			t.Run(userType.Id+"/"+strconv.Itoa(httpStatus), func(t *testing.T) {
+				ps, srv := newProvisioningServer(t, userType, testUser(scopeTypeAccount, scopeRoleJSON("1002", testRoleID), scopeRoleJSON("1003", testRoleID)))
+				ps.putStatus = httpStatus
+				b := newTestRoleAssignmentBuilder(t, srv.URL)
+				principal := principalOf(userType, testUserID)
+
+				grants, annos, err := b.Grant(ctx, principal, bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID)))
+				if status.Code(err) != wantCode || len(grants) != 0 || len(annos) != 0 {
+					t.Errorf("grant = %v, %v, %v; want only a %s error", grants, annos, err, wantCode)
+				}
+				annos, err = b.Revoke(ctx, &v2.Grant{Entitlement: bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, "1002")), Principal: principal})
+				if status.Code(err) != wantCode || len(annos) != 0 {
+					t.Errorf("revoke = %v, %v; want only a %s error", annos, err, wantCode)
+				}
+				if _, puts, _ := ps.requests(); len(puts) != 2 {
+					t.Errorf("got %d PUTs, want 2", len(puts))
+				}
+			})
+		}
 	}
 }
 
 // A grant that replaces the user's only role must stay revocable.
 func TestRoleAssignmentRevokeAfterReplacingOnlyRole(t *testing.T) {
 	ctx := context.Background()
-	ps, srv := newProvisioningServer(t, testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, testOtherRole)))
+	ps, srv := newProvisioningServer(t, resourceTypeUser, testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, testOtherRole)))
 	ps.roles = []map[string]any{roleJSON(testViewerID, "Viewer", true)}
 	b := newTestRoleAssignmentBuilder(t, srv.URL)
 	ent := bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID))
@@ -584,7 +652,7 @@ func TestRoleAssignmentRevokeAfterReplacingOnlyRole(t *testing.T) {
 }
 
 func TestRoleAssignmentRevokeTwice(t *testing.T) {
-	ps, srv := newProvisioningServer(t, testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, testRoleID), scopeRoleJSON("1002", testRoleID)))
+	ps, srv := newProvisioningServer(t, resourceTypeUser, testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, testRoleID), scopeRoleJSON("1002", testRoleID)))
 	b := newTestRoleAssignmentBuilder(t, srv.URL)
 	g := &v2.Grant{Entitlement: bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID)), Principal: userPrincipal(testUserID)}
 
@@ -614,7 +682,7 @@ func TestRoleAssignmentProvisioningWiring(t *testing.T) {
 	ent := bindingEntitlement(t, jitBinding(t, roleAssignmentID(testRoleID, testAccountID), resourceTypeRole.Id, testRoleID, scopeTypeAccount, testAccountID))
 
 	for _, useRBAC := range []bool{true, false} {
-		ps, srv := newProvisioningServer(t, testUser(scopeTypeAccount, scopeRoleJSON("1002", testRoleID)))
+		ps, srv := newProvisioningServer(t, resourceTypeUser, testUser(scopeTypeAccount, scopeRoleJSON("1002", testRoleID)))
 		c, err := New(ctx, srv.URL, "test-token", useRBAC, nil)
 		if err != nil {
 			t.Fatal(err)

@@ -280,6 +280,75 @@
         }
       }
     },
+    "/service-users/{service_user_id}": {
+      "parameters": [
+        { "name": "service_user_id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[0-9]+$" } }
+      ],
+      "get": {
+        "operationId": "getServiceUser",
+        "summary": "Get a service user",
+        "x-unverified": "The {data: ServiceUser} response envelope is assumed. A 404 may mean outside the token's scope rather than deleted.",
+        "responses": {
+          "200": {
+            "description": "The service user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/ServiceUser" },
+                    "errors": { "$ref": "#/components/schemas/Errors" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateServiceUser",
+        "summary": "Update a service user's role assignments",
+        "x-unverified": "The data wrapper is not confirmed. scopeRoles is assumed to replace the whole list, with one role per scope instance. Whether an empty list is accepted is not confirmed, so one is never sent.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "object",
+                    "properties": {
+                      "scope": {
+                        "type": "string",
+                        "enum": ["tenant", "account", "site"],
+                        "description": "The service user's current scope."
+                      },
+                      "scopeRoles": { "type": "array", "items": { "$ref": "#/components/schemas/ScopeRoleAssignment" } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated. Only `errors` is read from the body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "errors": { "$ref": "#/components/schemas/Errors" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/rbac/roles": {
       "get": {
         "operationId": "getRoles",

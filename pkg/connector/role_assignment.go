@@ -297,7 +297,7 @@ func (r *roleAssignmentResourceType) Grants(ctx context.Context, resource *v2.Re
 	return rv, &rs.SyncOpResults{NextPageToken: pageToken}, nil
 }
 
-// Grant sets the binding's role on the binding's account or site for a console user.
+// Grant sets the binding's role on the binding's account or site for a console or service user.
 func (r *roleAssignmentResourceType) Grant(ctx context.Context, principal *v2.Resource, entitlement *v2.Entitlement) ([]*v2.Grant, annotations.Annotations, error) {
 	if !r.enabled {
 		return nil, nil, errRoleAssignmentsDisabled
@@ -319,7 +319,7 @@ func (r *roleAssignmentResourceType) Grant(ctx context.Context, principal *v2.Re
 	return grants, nil, nil
 }
 
-// Revoke removes the binding's role on the binding's account or site from a console user.
+// Revoke removes the binding's role on the binding's account or site from a console or service user.
 func (r *roleAssignmentResourceType) Revoke(ctx context.Context, g *v2.Grant) (annotations.Annotations, error) {
 	if !r.enabled {
 		return nil, errRoleAssignmentsDisabled

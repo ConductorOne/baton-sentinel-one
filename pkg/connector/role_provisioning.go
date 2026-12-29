@@ -16,16 +16,54 @@ import (
 	"github.com/conductorone/baton-sentinel-one/pkg/sentinelone"
 )
 
-// fallbackRoleName is the read-only role a user moves to when their last role is revoked.
+// fallbackRoleName is the basic role a user moves to when their last role is revoked.
 // SentinelOne provides it in every console, and it can't be edited or deleted.
 const fallbackRoleName = "Viewer"
 
 // roleGrantTarget holds the validated WHO/WHAT/WHERE of a role Grant or Revoke.
 type roleGrantTarget struct {
+	userType  string
 	userID    string
 	roleID    string
 	scopeType string
 	scopeID   string
+}
+
+// userLabel names the user in messages, such as "user 500" or "service user 500".
+func (t *roleGrantTarget) userLabel() string {
+	if t.userType == resourceTypeServiceUser.Id {
+		return "service user " + t.userID
+	}
+	return "user " + t.userID
+}
+
+// userRoles is the part of a console or service user that a role change reads and writes back.
+type userRoles struct {
+	scope      string
+	scopeRoles []sentinelone.Role
+}
+
+func getUserRoles(ctx context.Context, client *sentinelone.Client, t *roleGrantTarget) (*userRoles, error) {
+	if t.userType == resourceTypeServiceUser.Id {
+		su, err := client.GetServiceUser(ctx, t.userID)
+		if err != nil {
+			return nil, fmt.Errorf("baton-sentinel-one: failed to get %s: %w", t.userLabel(), err)
+		}
+		return &userRoles{scope: su.Scope, scopeRoles: su.ScopeRoles}, nil
+	}
+
+	u, err := client.GetUser(ctx, t.userID)
+	if err != nil {
+		return nil, fmt.Errorf("baton-sentinel-one: failed to get %s: %w", t.userLabel(), err)
+	}
+	return &userRoles{scope: u.Scope, scopeRoles: u.ScopeRoles}, nil
+}
+
+func updateUserRoles(ctx context.Context, client *sentinelone.Client, t *roleGrantTarget, scope string, scopeRoles []sentinelone.ScopeRoleAssignment) error {
+	if t.userType == resourceTypeServiceUser.Id {
+		return client.UpdateServiceUserScopeRoles(ctx, t.userID, scope, scopeRoles)
+	}
+	return client.UpdateUserScopeRoles(ctx, t.userID, scope, scopeRoles)
 }
 
 // entitlementSlug returns the entitlement slug, falling back to the suffix of its ID.
@@ -50,9 +88,9 @@ func isNumericID(id string) bool {
 // resolveRoleAssignmentTarget validates a role_assignment Grant/Revoke request.
 // The target comes from the binding's scope binding trait: bindings created just in time by ConductorOne have no parent.
 func resolveRoleAssignmentTarget(principal *v2.Resource, entitlement *v2.Entitlement) (*roleGrantTarget, error) {
-	if principal.GetId().GetResourceType() != resourceTypeUser.Id {
-		// UNVERIFIED (Phase 0 A12): the service-user update endpoint and scope model are unknown.
-		return nil, invalidTarget("only console users can be granted role assignments, got %q", principal.GetId().GetResourceType())
+	userType := principal.GetId().GetResourceType()
+	if userType != resourceTypeUser.Id && userType != resourceTypeServiceUser.Id {
+		return nil, invalidTarget("only console users and service users can be granted role assignments, got %q", userType)
 	}
 
 	// The user resource ID is the native SentinelOne user ID.
@@ -94,6 +132,7 @@ func resolveRoleAssignmentTarget(principal *v2.Resource, entitlement *v2.Entitle
 	}
 
 	return &roleGrantTarget{
+		userType:  userType,
 		userID:    userID,
 		roleID:    role.GetResource(),
 		scopeType: scopeType,
@@ -103,15 +142,15 @@ func resolveRoleAssignmentTarget(principal *v2.Resource, entitlement *v2.Entitle
 
 // checkRewritable refuses a user whose scope or roles can't be sent back intact.
 // An update rewrites the whole scopeRoles list, so an entry without a role ID would be sent with an empty one.
-func checkRewritable(user *sentinelone.User) error {
-	if user.Scope == "" {
+func checkRewritable(user *userRoles, t *roleGrantTarget) error {
+	if user.scope == "" {
 		return uhttp.WrapErrors(codes.FailedPrecondition,
-			fmt.Sprintf("baton-sentinel-one: user %s has no scope, so their roles can't be updated safely", user.ID))
+			fmt.Sprintf("baton-sentinel-one: %s has no scope, so their roles can't be updated safely", t.userLabel()))
 	}
-	for _, e := range user.ScopeRoles {
+	for _, e := range user.scopeRoles {
 		if e.RoleID == "" {
 			return uhttp.WrapErrors(codes.FailedPrecondition,
-				fmt.Sprintf("baton-sentinel-one: user %s has a role without an ID on scope %q, so their roles can't be updated safely", user.ID, e.ID))
+				fmt.Sprintf("baton-sentinel-one: %s has a role without an ID on scope %q, so their roles can't be updated safely", t.userLabel(), e.ID))
 		}
 	}
 	return nil
@@ -120,33 +159,34 @@ func checkRewritable(user *sentinelone.User) error {
 // grantScopeRole adds the role on the scope to the user's scopeRoles through a read-modify-write.
 // It returns true when the user already held the role, in which case nothing is written.
 func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGrantTarget) (bool, error) {
-	user, err := client.GetUser(ctx, t.userID)
+	user, err := getUserRoles(ctx, client, t)
 	if err != nil {
-		return false, fmt.Errorf("baton-sentinel-one: failed to get user %s: %w", t.userID, err)
+		return false, err
 	}
 
 	// UNVERIFIED (Phase 0 Q4/R2): a scopeRoles entry's "id" is assumed to be the account or site ID.
-	if hasScopeRole(user.ScopeRoles, t.scopeID, t.roleID) {
+	if hasScopeRole(user.scopeRoles, t.scopeID, t.roleID) {
 		return true, nil
 	}
 
 	// UNVERIFIED (Phase 0 Q4): mixing account- and site-level roles on one user is not confirmed, so it is refused.
-	if user.Scope != t.scopeType {
+	if user.scope != t.scopeType {
 		return false, uhttp.WrapErrors(codes.FailedPrecondition,
-			fmt.Sprintf("baton-sentinel-one: user %s has %s scope and cannot be granted a %s-level role", t.userID, user.Scope, t.scopeType))
+			fmt.Sprintf("baton-sentinel-one: %s has %s scope and cannot be granted a %s-level role", t.userLabel(), user.scope, t.scopeType))
 	}
 
-	if err := checkRewritable(user); err != nil {
+	if err := checkRewritable(user, t); err != nil {
 		return false, err
 	}
 
 	// UNVERIFIED (Phase 0 Q8): users with source sso or scim may be managed by the IdP; no guard until confirmed.
 
 	// UNVERIFIED (Phase 0 Q4): one role per scope is assumed, so upsertScopeRole replaces any other role on it.
-	for _, e := range rolesOnScope(user.ScopeRoles, t.scopeID) {
+	for _, e := range rolesOnScope(user.scopeRoles, t.scopeID) {
 		// Warn: this implicitly revokes another binding, which ConductorOne only sees on the next sync.
 		// It fires once per grant, so it needs no sampling.
 		ctxzap.Extract(ctx).Warn("baton-sentinel-one: granting role replaces the existing role on the scope",
+			zap.String("user_type", t.userType),
 			zap.String("user_id", t.userID),
 			zap.String("scope_type", t.scopeType),
 			zap.String("scope_id", t.scopeID),
@@ -155,10 +195,10 @@ func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGran
 		)
 	}
 
-	scopeRoles := upsertScopeRole(user.ScopeRoles, t.scopeID, t.roleID)
-	if err := client.UpdateUserScopeRoles(ctx, t.userID, user.Scope, scopeRoles); err != nil {
-		return false, fmt.Errorf("baton-sentinel-one: failed to grant role %s on %s %s to user %s: %w",
-			t.roleID, t.scopeType, t.scopeID, t.userID, err)
+	scopeRoles := upsertScopeRole(user.scopeRoles, t.scopeID, t.roleID)
+	if err := updateUserRoles(ctx, client, t, user.scope, scopeRoles); err != nil {
+		return false, fmt.Errorf("baton-sentinel-one: failed to grant role %s on %s %s to %s: %w",
+			t.roleID, t.scopeType, t.scopeID, t.userLabel(), err)
 	}
 	return false, nil
 }
@@ -168,15 +208,15 @@ func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGran
 func fallbackRole(ctx context.Context, client *sentinelone.Client, t *roleGrantTarget) (*sentinelone.Role, error) {
 	role, err := client.FindPredefinedRole(ctx, fallbackRoleName)
 	if err != nil {
-		return nil, fmt.Errorf("baton-sentinel-one: failed to find the %s role to replace the last role of user %s: %w", fallbackRoleName, t.userID, err)
+		return nil, fmt.Errorf("baton-sentinel-one: failed to find the %s role to replace the last role of %s: %w", fallbackRoleName, t.userLabel(), err)
 	}
 	if role == nil {
 		return nil, uhttp.WrapErrors(codes.FailedPrecondition,
-			fmt.Sprintf("baton-sentinel-one: role %s is the last role of user %s and the predefined %s role to replace it was not found", t.roleID, t.userID, fallbackRoleName))
+			fmt.Sprintf("baton-sentinel-one: role %s is the last role of %s and the predefined %s role to replace it was not found", t.roleID, t.userLabel(), fallbackRoleName))
 	}
 	if role.ID == t.roleID {
 		return nil, uhttp.WrapErrors(codes.FailedPrecondition,
-			fmt.Sprintf("baton-sentinel-one: %s is the last role of user %s and can't be revoked; delete the user instead", fallbackRoleName, t.userID))
+			fmt.Sprintf("baton-sentinel-one: %s is the last role of %s and can't be revoked; delete the user in SentinelOne instead", fallbackRoleName, t.userLabel()))
 	}
 	return role, nil
 }
@@ -186,20 +226,20 @@ func fallbackRole(ctx context.Context, client *sentinelone.Client, t *roleGrantT
 // Revoking the user's last role moves them to the Viewer role on the same scope instead of leaving them without one.
 func revokeScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGrantTarget) (bool, error) {
 	// A 404 is returned as an error: it is not confirmed to mean the user is gone (Phase 0 Q9).
-	user, err := client.GetUser(ctx, t.userID)
+	user, err := getUserRoles(ctx, client, t)
 	if err != nil {
-		return false, fmt.Errorf("baton-sentinel-one: failed to get user %s: %w", t.userID, err)
-	}
-
-	if !hasScopeRole(user.ScopeRoles, t.scopeID, t.roleID) {
-		return true, nil
-	}
-
-	if err := checkRewritable(user); err != nil {
 		return false, err
 	}
 
-	scopeRoles := removeScopeRole(user.ScopeRoles, t.scopeID, t.roleID)
+	if !hasScopeRole(user.scopeRoles, t.scopeID, t.roleID) {
+		return true, nil
+	}
+
+	if err := checkRewritable(user, t); err != nil {
+		return false, err
+	}
+
+	scopeRoles := removeScopeRole(user.scopeRoles, t.scopeID, t.roleID)
 	if len(scopeRoles) == 0 {
 		// SentinelOne isn't confirmed to accept a user without roles, and refusing would leave a replaced role
 		// in place forever: Grant overwrites the previous role on the scope, so the new one can be the only one.
@@ -211,9 +251,9 @@ func revokeScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGra
 	}
 
 	// UNVERIFIED (Phase 0 Q3): PUT is assumed to replace scopeRoles, so omitting the entry removes it.
-	if err := client.UpdateUserScopeRoles(ctx, t.userID, user.Scope, scopeRoles); err != nil {
-		return false, fmt.Errorf("baton-sentinel-one: failed to revoke role %s on %s %s from user %s: %w",
-			t.roleID, t.scopeType, t.scopeID, t.userID, err)
+	if err := updateUserRoles(ctx, client, t, user.scope, scopeRoles); err != nil {
+		return false, fmt.Errorf("baton-sentinel-one: failed to revoke role %s on %s %s from %s: %w",
+			t.roleID, t.scopeType, t.scopeID, t.userLabel(), err)
 	}
 	return false, nil
 }

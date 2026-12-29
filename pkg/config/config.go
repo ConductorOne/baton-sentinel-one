@@ -33,7 +33,7 @@ var (
 	UseRBACField = field.BoolField(
 		"use-rbac",
 		field.WithDisplayName("Use RBAC role assignments"),
-		field.WithDescription("Sync the role each user holds on each account or site, and request or remove it for console users. "+
+		field.WithDescription("Sync the role each user holds on each account or site, and request or remove it. "+
 			"Replaces the account, site and tenant scope role entitlements, and their grant history ends. Roles held at the tenant level are not synced."),
 		field.WithDefaultValue(false),
 		field.WithSuggestedValue(true),
