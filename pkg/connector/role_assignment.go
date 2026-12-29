@@ -12,8 +12,6 @@ import (
 	grant "github.com/conductorone/baton-sdk/pkg/types/grant"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"github.com/conductorone/baton-sentinel-one/pkg/sentinelone"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
 var (
@@ -21,11 +19,6 @@ var (
 	_ connectorbuilder.StaticEntitlementSyncerV2    = (*roleAssignmentResourceType)(nil)
 	_ connectorbuilder.ResourceProvisionerV2Limited = (*roleAssignmentResourceType)(nil)
 )
-
-// errRoleAssignmentsDisabled is returned by Grant and Revoke when use-rbac is off: the type stays
-// registered so the resource type set is stable, but it must not change roles in that mode.
-var errRoleAssignmentsDisabled = status.Error(codes.FailedPrecondition,
-	"baton-sentinel-one: role assignments are disabled; enable use-rbac to grant or revoke them")
 
 // ConductorOne uses this exact slug when it requests a role on a scope.
 const roleAssignmentEntitlement = "assigned"
@@ -299,9 +292,6 @@ func (r *roleAssignmentResourceType) Grants(ctx context.Context, resource *v2.Re
 
 // Grant sets the binding's role on the binding's account or site for a console or service user.
 func (r *roleAssignmentResourceType) Grant(ctx context.Context, principal *v2.Resource, entitlement *v2.Entitlement) ([]*v2.Grant, annotations.Annotations, error) {
-	if !r.enabled {
-		return nil, nil, errRoleAssignmentsDisabled
-	}
 	target, err := resolveRoleAssignmentTarget(principal, entitlement)
 	if err != nil {
 		return nil, nil, err
@@ -321,9 +311,6 @@ func (r *roleAssignmentResourceType) Grant(ctx context.Context, principal *v2.Re
 
 // Revoke removes the binding's role on the binding's account or site from a console or service user.
 func (r *roleAssignmentResourceType) Revoke(ctx context.Context, g *v2.Grant) (annotations.Annotations, error) {
-	if !r.enabled {
-		return nil, errRoleAssignmentsDisabled
-	}
 	target, err := resolveRoleAssignmentTarget(g.GetPrincipal(), g.GetEntitlement())
 	if err != nil {
 		return nil, err
@@ -337,6 +324,20 @@ func (r *roleAssignmentResourceType) Revoke(ctx context.Context, g *v2.Grant) (a
 		return annotations.New(&v2.GrantAlreadyRevoked{}), nil
 	}
 	return nil, nil
+}
+
+// syncOnly hides Grant and Revoke from the SDK, which reports a type as provisionable when it has them.
+type syncOnly struct {
+	connectorbuilder.ResourceSyncerV2
+}
+
+// roleAssignmentSyncer returns the role_assignment type, provisionable only when enabled.
+func roleAssignmentSyncer(client *sentinelone.Client, enabled bool) connectorbuilder.ResourceSyncerV2 {
+	b := roleAssignmentBuilder(client, enabled)
+	if !enabled {
+		return syncOnly{b}
+	}
+	return b
 }
 
 func roleAssignmentBuilder(client *sentinelone.Client, enabled bool) *roleAssignmentResourceType {

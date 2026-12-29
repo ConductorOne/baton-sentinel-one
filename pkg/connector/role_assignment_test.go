@@ -9,9 +9,8 @@ import (
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/annotations"
+	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
@@ -224,24 +223,41 @@ func TestRoleAssignmentRegisteredButInertWhenFlagOff(t *testing.T) {
 	}
 }
 
-// With use-rbac off the type stays registered, so Grant and Revoke must refuse to change roles.
-func TestRoleAssignmentProvisioningRefusedWhenFlagOff(t *testing.T) {
+// C1 routes requests by the connector's provision capability, so it must be reported only with use-rbac on.
+func TestProvisionCapabilityFollowsUseRBAC(t *testing.T) {
 	ctx := context.Background()
-	off := roleAssignmentBuilder(nil, false)
-	binding, err := roleAssignmentResource(
-		scopeRoleEntry("r1", "Admin", "1001"),
-		&v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: "1001"},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ent := &v2.Entitlement{Resource: binding, Slug: roleAssignmentEntitlement}
-	principal := &v2.Resource{Id: &v2.ResourceId{ResourceType: resourceTypeUser.Id, Resource: "u1"}}
+	srv := newRBACFixtureServer(t)
 
-	if _, _, err := off.Grant(ctx, principal, ent); status.Code(err) != codes.FailedPrecondition {
-		t.Errorf("Grant with use-rbac off: err = %v, want FailedPrecondition", err)
-	}
-	if _, err := off.Revoke(ctx, &v2.Grant{Entitlement: ent, Principal: principal}); status.Code(err) != codes.FailedPrecondition {
-		t.Errorf("Revoke with use-rbac off: err = %v, want FailedPrecondition", err)
+	for _, useRBAC := range []bool{false, true} {
+		c, err := New(ctx, srv.URL, "test-token", useRBAC, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		server, err := connectorbuilder.NewConnector(ctx, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		md, err := server.GetMetadata(ctx, &v2.ConnectorServiceGetMetadataRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		caps := md.GetMetadata().GetCapabilities()
+		if got := slices.Contains(caps.GetConnectorCapabilities(), v2.Capability_CAPABILITY_PROVISION); got != useRBAC {
+			t.Errorf("use-rbac=%v: connector provision capability = %v", useRBAC, got)
+		}
+		found := false
+		for _, rt := range caps.GetResourceTypeCapabilities() {
+			if rt.GetResourceType().GetId() != resourceTypeRoleAssignment.Id {
+				continue
+			}
+			found = true
+			if got := slices.Contains(rt.GetCapabilities(), v2.Capability_CAPABILITY_PROVISION); got != useRBAC {
+				t.Errorf("use-rbac=%v: role_assignment provision capability = %v", useRBAC, got)
+			}
+		}
+		if !found {
+			t.Errorf("use-rbac=%v: role_assignment is missing from the capabilities", useRBAC)
+		}
 	}
 }

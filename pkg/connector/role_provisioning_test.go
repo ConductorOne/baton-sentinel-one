@@ -750,8 +750,8 @@ func TestRoleAssignmentProvisioningWiring(t *testing.T) {
 			assertPuts(t, puts, `{"data":{"scope":"account","scopeRoles":[{"id":"1002","roleId":"10"},{"id":"1001","roleId":"10"}]}}`)
 			continue
 		}
-		if err == nil {
-			t.Errorf("grant with use-rbac off: error = %v, want failure", err)
+		if status.Code(err) != codes.Unimplemented {
+			t.Errorf("grant with use-rbac off: error = %v, want Unimplemented", err)
 		}
 		if len(puts) != 0 {
 			t.Errorf("use-rbac off must not write, got %v", puts)

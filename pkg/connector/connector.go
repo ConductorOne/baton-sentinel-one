@@ -98,14 +98,14 @@ var _ connectorbuilder.ConnectorBuilderV2 = (*SentinelOne)(nil)
 
 func (s *SentinelOne) ResourceSyncers(ctx context.Context) []connectorbuilder.ResourceSyncerV2 {
 	// role_assignment is registered whatever use-rbac says, so a sync filter naming it never fails
-	// and the type set matches baton_capabilities.json; with the setting off it emits nothing.
+	// and the type set matches baton_capabilities.json; with the setting off it emits nothing and can't be provisioned.
 	return []connectorbuilder.ResourceSyncerV2{
 		accountBuilder(s.client, s.useRBAC),
 		userBuilder(s.client),
 		serviceUserBuilder(s.client),
 		roleBuilder(s.client, s.useRBAC),
 		siteBuilder(s.client, s.useRBAC),
-		roleAssignmentBuilder(s.client, s.useRBAC),
+		roleAssignmentSyncer(s.client, s.useRBAC),
 	}
 }
 
