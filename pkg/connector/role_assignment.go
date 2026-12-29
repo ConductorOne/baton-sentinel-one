@@ -284,7 +284,7 @@ func (r *roleAssignmentResourceType) Grants(ctx context.Context, resource *v2.Re
 
 func roleAssignmentBuilder(client *sentinelone.Client, enabled bool) *roleAssignmentResourceType {
 	return &roleAssignmentResourceType{
-		resourceType: resourceTypeRoleAssignment,
+		resourceType: roleAssignmentResourceTypeFor(enabled),
 		client:       client,
 		enabled:      enabled,
 	}

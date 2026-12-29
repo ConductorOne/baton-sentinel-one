@@ -2,6 +2,7 @@ package connector
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -252,8 +253,14 @@ func TestRoleAssignmentRegisteredButInertWhenFlagOff(t *testing.T) {
 	for _, useRBAC := range []bool{false, true} {
 		found := false
 		for _, s := range newTestSyncers(t, ctx, srv.URL, useRBAC) {
-			if s.ResourceType(ctx).Id == resourceTypeRoleAssignment.Id {
-				found = true
+			rt := s.ResourceType(ctx)
+			if rt.Id != resourceTypeRoleAssignment.Id {
+				continue
+			}
+			found = true
+			// C1 reads the scope-binding trait as the hybrid access model, so it must follow the setting.
+			if got := slices.Contains(rt.Traits, v2.ResourceType_TRAIT_SCOPE_BINDING); got != useRBAC {
+				t.Errorf("use-rbac=%v: scope-binding trait present = %v", useRBAC, got)
 			}
 		}
 		if !found {

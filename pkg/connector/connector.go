@@ -81,6 +81,17 @@ func roleResourceTypeFor(useRBAC bool) *v2.ResourceType {
 	return rt
 }
 
+// roleAssignmentResourceTypeFor returns the role_assignment type. C1 marks an app as hybrid when any of its types has the
+// scope-binding trait, even with no resources, so the trait is left out when the setting is off.
+func roleAssignmentResourceTypeFor(useRBAC bool) *v2.ResourceType {
+	if useRBAC {
+		return resourceTypeRoleAssignment
+	}
+	rt := proto.Clone(resourceTypeRoleAssignment).(*v2.ResourceType)
+	rt.Traits = nil
+	return rt
+}
+
 var _ connectorbuilder.ConnectorBuilderV2 = (*SentinelOne)(nil)
 
 func (s *SentinelOne) ResourceSyncers(ctx context.Context) []connectorbuilder.ResourceSyncerV2 {

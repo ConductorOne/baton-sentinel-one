@@ -18,10 +18,7 @@
       },
       {
         "display_name": "Role Assignment",
-        "id": "role_assignment",
-        "traits": [
-          "TRAIT_SCOPE_BINDING"
-        ]
+        "id": "role_assignment"
       },
       {
         "annotations": [
