@@ -8,12 +8,14 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
+	"github.com/conductorone/baton-sdk/pkg/pagination"
 	ent "github.com/conductorone/baton-sdk/pkg/types/entitlement"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"google.golang.org/grpc/codes"
@@ -321,6 +323,14 @@ func TestResolveRoleAssignmentTargetSite(t *testing.T) {
 	}
 }
 
+// assertOnePrefix fails unless the error names the connector exactly once.
+func assertOnePrefix(t *testing.T, err error) {
+	t.Helper()
+	if n := strings.Count(err.Error(), "baton-sentinel-one:"); n != 1 {
+		t.Errorf("error has %d connector prefixes, want 1: %v", n, err)
+	}
+}
+
 func TestResolveRoleAssignmentTargetServiceUser(t *testing.T) {
 	ent := bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID))
 	got, err := resolveRoleAssignmentTarget(principalOf(resourceTypeServiceUser, testUserID), ent)
@@ -423,6 +433,7 @@ func TestRoleAssignmentGrant(t *testing.T) {
 					if status.Code(err) != tt.wantCode {
 						t.Fatalf("error = %v, want %s", err, tt.wantCode)
 					}
+					assertOnePrefix(t, err)
 					return
 				}
 				if err != nil {
@@ -572,6 +583,7 @@ func TestRoleAssignmentRevoke(t *testing.T) {
 					if status.Code(err) != tt.wantCode {
 						t.Fatalf("error = %v, want %s", err, tt.wantCode)
 					}
+					assertOnePrefix(t, err)
 					if hasAnnotation(annos, &v2.GrantAlreadyRevoked{}) {
 						t.Error("an error must not be reported as GrantAlreadyRevoked")
 					}
@@ -610,10 +622,14 @@ func TestRoleAssignmentUpdateFails(t *testing.T) {
 				grants, annos, err := b.Grant(ctx, principal, bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID)))
 				if status.Code(err) != wantCode || len(grants) != 0 || len(annos) != 0 {
 					t.Errorf("grant = %v, %v, %v; want only a %s error", grants, annos, err, wantCode)
+				} else {
+					assertOnePrefix(t, err)
 				}
 				annos, err = b.Revoke(ctx, &v2.Grant{Entitlement: bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, "1002")), Principal: principal})
 				if status.Code(err) != wantCode || len(annos) != 0 {
 					t.Errorf("revoke = %v, %v; want only a %s error", annos, err, wantCode)
+				} else {
+					assertOnePrefix(t, err)
 				}
 				if _, puts, _ := ps.requests(); len(puts) != 2 {
 					t.Errorf("got %d PUTs, want 2", len(puts))
@@ -621,6 +637,39 @@ func TestRoleAssignmentUpdateFails(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestRoleAssignmentSyncErrorHasOnePrefix(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	t.Cleanup(srv.Close)
+	b := newTestRoleAssignmentBuilder(t, srv.URL)
+
+	account := &v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: testAccountID}
+	binding := syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID)
+
+	// The first page only sets up the pagination state; the second one calls the API.
+	store := newTestSessionStore()
+	_, page, err := b.List(context.Background(), account, rs.SyncOpAttrs{Session: store})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = b.List(context.Background(), account, rs.SyncOpAttrs{Session: store, PageToken: pagination.Token{Token: page.NextPageToken}})
+	if status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("list error = %v, want PermissionDenied", err)
+	}
+	assertOnePrefix(t, err)
+
+	_, page, err = b.Grants(context.Background(), binding, rs.SyncOpAttrs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = b.Grants(context.Background(), binding, rs.SyncOpAttrs{PageToken: pagination.Token{Token: page.NextPageToken}})
+	if status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("grants error = %v, want PermissionDenied", err)
+	}
+	assertOnePrefix(t, err)
 }
 
 // A grant that replaces the user's only role must stay revocable.

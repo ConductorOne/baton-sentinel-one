@@ -147,7 +147,7 @@ func (r *roleAssignmentResourceType) List(ctx context.Context, parentID *v2.Reso
 			cursor:      page,
 		})
 		if err != nil {
-			return nil, nil, fmt.Errorf("baton-sentinel-one: failed to list users for %s %s: %w", parentID.ResourceType, parentID.Resource, err)
+			return nil, nil, fmt.Errorf("failed to list users for %s %s: %w", parentID.ResourceType, parentID.Resource, err)
 		}
 		if err := bag.Next(nextCursor); err != nil {
 			return nil, nil, err
@@ -162,7 +162,7 @@ func (r *roleAssignmentResourceType) List(ctx context.Context, parentID *v2.Reso
 			cursor:      page,
 		})
 		if err != nil {
-			return nil, nil, fmt.Errorf("baton-sentinel-one: failed to list service users for %s %s: %w", parentID.ResourceType, parentID.Resource, err)
+			return nil, nil, fmt.Errorf("failed to list service users for %s %s: %w", parentID.ResourceType, parentID.Resource, err)
 		}
 		if err := bag.Next(nextCursor); err != nil {
 			return nil, nil, err
@@ -256,7 +256,7 @@ func (r *roleAssignmentResourceType) Grants(ctx context.Context, resource *v2.Re
 			cursor:      page,
 		})
 		if err != nil {
-			return nil, nil, fmt.Errorf("baton-sentinel-one: failed to list users for role assignment %s: %w", resource.Id.Resource, err)
+			return nil, nil, fmt.Errorf("failed to list users for role assignment %s: %w", resource.Id.Resource, err)
 		}
 		if err := bag.Next(nextCursor); err != nil {
 			return nil, nil, err
@@ -274,7 +274,7 @@ func (r *roleAssignmentResourceType) Grants(ctx context.Context, resource *v2.Re
 			cursor:      page,
 		})
 		if err != nil {
-			return nil, nil, fmt.Errorf("baton-sentinel-one: failed to list service users for role assignment %s: %w", resource.Id.Resource, err)
+			return nil, nil, fmt.Errorf("failed to list service users for role assignment %s: %w", resource.Id.Resource, err)
 		}
 		if err := bag.Next(nextCursor); err != nil {
 			return nil, nil, err

@@ -47,14 +47,14 @@ func getUserRoles(ctx context.Context, client *sentinelone.Client, t *roleGrantT
 	if t.userType == resourceTypeServiceUser.Id {
 		su, err := client.GetServiceUser(ctx, t.userID)
 		if err != nil {
-			return nil, fmt.Errorf("baton-sentinel-one: failed to get %s: %w", t.userLabel(), err)
+			return nil, fmt.Errorf("failed to get %s: %w", t.userLabel(), err)
 		}
 		return &userRoles{scope: su.Scope, scopeRoles: su.ScopeRoles}, nil
 	}
 
 	u, err := client.GetUser(ctx, t.userID)
 	if err != nil {
-		return nil, fmt.Errorf("baton-sentinel-one: failed to get %s: %w", t.userLabel(), err)
+		return nil, fmt.Errorf("failed to get %s: %w", t.userLabel(), err)
 	}
 	return &userRoles{scope: u.Scope, scopeRoles: u.ScopeRoles}, nil
 }
@@ -197,7 +197,7 @@ func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGran
 
 	scopeRoles := upsertScopeRole(user.scopeRoles, t.scopeID, t.roleID)
 	if err := updateUserRoles(ctx, client, t, user.scope, scopeRoles); err != nil {
-		return false, fmt.Errorf("baton-sentinel-one: failed to grant role %s on %s %s to %s: %w",
+		return false, fmt.Errorf("failed to grant role %s on %s %s to %s: %w",
 			t.roleID, t.scopeType, t.scopeID, t.userLabel(), err)
 	}
 	return false, nil
@@ -208,7 +208,7 @@ func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGran
 func fallbackRole(ctx context.Context, client *sentinelone.Client, t *roleGrantTarget) (*sentinelone.Role, error) {
 	role, err := client.FindPredefinedRole(ctx, fallbackRoleName)
 	if err != nil {
-		return nil, fmt.Errorf("baton-sentinel-one: failed to find the %s role to replace the last role of %s: %w", fallbackRoleName, t.userLabel(), err)
+		return nil, fmt.Errorf("failed to find the %s role to replace the last role of %s: %w", fallbackRoleName, t.userLabel(), err)
 	}
 	if role == nil {
 		return nil, uhttp.WrapErrors(codes.FailedPrecondition,
@@ -252,7 +252,7 @@ func revokeScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGra
 
 	// UNVERIFIED (Phase 0 Q3): PUT is assumed to replace scopeRoles, so omitting the entry removes it.
 	if err := updateUserRoles(ctx, client, t, user.scope, scopeRoles); err != nil {
-		return false, fmt.Errorf("baton-sentinel-one: failed to revoke role %s on %s %s from %s: %w",
+		return false, fmt.Errorf("failed to revoke role %s on %s %s from %s: %w",
 			t.roleID, t.scopeType, t.scopeID, t.userLabel(), err)
 	}
 	return false, nil
