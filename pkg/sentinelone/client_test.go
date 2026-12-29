@@ -97,7 +97,7 @@ func TestListLimit(t *testing.T) {
 		params ParamsMap
 		want   string
 	}{
-		{"defaults to the maximum", ParamsMap{"cursor": "abc"}, "1000"},
+		{"sets the default", ParamsMap{"cursor": "abc"}, "500"},
 		{"keeps the caller's limit", ParamsMap{"limit": "1"}, "1"},
 	}
 	for _, tt := range tests {

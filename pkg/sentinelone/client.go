@@ -106,8 +106,8 @@ const (
 
 const (
 	limitParam = "limit"
-	// maxPageSize is the largest page the list endpoints accept.
-	maxPageSize = "1000"
+	// defaultPageSize is half the API maximum of 1000, because user rows carry all their scopeRoles and can be large.
+	defaultPageSize = "500"
 )
 
 func NewClient(httpClient *http.Client, baseUrl, token string) *Client {
@@ -252,7 +252,7 @@ func createParams(params ParamsMap) url.Values {
 
 	// Without a limit the API returns small pages, which multiplies the calls per sync.
 	if !urlParams.Has(limitParam) {
-		urlParams.Set(limitParam, maxPageSize)
+		urlParams.Set(limitParam, defaultPageSize)
 	}
 
 	// this will speed up the execution time.
