@@ -35,6 +35,11 @@
         "displayName": "Role Assignment",
         "traits": [
           "TRAIT_SCOPE_BINDING"
+        ],
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlements"
+          }
         ]
       },
       "capabilities": [

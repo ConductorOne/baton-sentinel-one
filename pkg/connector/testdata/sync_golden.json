@@ -17,6 +17,11 @@
         ]
       },
       {
+        "annotations": [
+          {
+            "@type": "type.googleapis.com/c1.connector.v2.SkipEntitlements"
+          }
+        ],
         "display_name": "Role Assignment",
         "id": "role_assignment"
       },

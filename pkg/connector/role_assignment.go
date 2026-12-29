@@ -13,7 +13,10 @@ import (
 	"github.com/conductorone/baton-sentinel-one/pkg/sentinelone"
 )
 
-var _ connectorbuilder.ResourceSyncerV2 = (*roleAssignmentResourceType)(nil)
+var (
+	_ connectorbuilder.ResourceSyncerV2          = (*roleAssignmentResourceType)(nil)
+	_ connectorbuilder.StaticEntitlementSyncerV2 = (*roleAssignmentResourceType)(nil)
+)
 
 // ConductorOne uses this exact slug when it requests a role on a scope.
 const roleAssignmentEntitlement = "assigned"
@@ -99,8 +102,10 @@ func roleAssignmentResource(entry sentinelone.Role, scope *v2.ResourceId) (*v2.R
 		"scope_id":   scope.Resource,
 	}
 
+	displayName := fmt.Sprintf("%s on %s %s", roleName, scope.ResourceType, scopeName(entry, scope))
+
 	return rs.NewScopeBindingResource(
-		fmt.Sprintf("%s on %s %s", roleName, scope.ResourceType, scopeName(entry, scope)),
+		displayName,
 		resourceTypeRoleAssignment,
 		roleAssignmentID(entry.RoleID, scope.Resource),
 		[]rs.ScopeBindingTraitOption{
@@ -109,6 +114,8 @@ func roleAssignmentResource(entry sentinelone.Role, scope *v2.ResourceId) (*v2.R
 		},
 		rs.WithParentResourceID(scope),
 		rs.WithResourceProfile(profile),
+		// The SDK copies this description to the binding's entitlement; see StaticEntitlements.
+		rs.WithDescription(fmt.Sprintf("%s in SentinelOne", displayName)),
 	)
 }
 
@@ -192,17 +199,24 @@ func (r *roleAssignmentResourceType) List(ctx context.Context, parentID *v2.Reso
 	return rv, &rs.SyncOpResults{NextPageToken: pageToken}, nil
 }
 
-func (r *roleAssignmentResourceType) Entitlements(_ context.Context, resource *v2.Resource, _ rs.SyncOpAttrs) ([]*v2.Entitlement, *rs.SyncOpResults, error) {
+// Entitlements returns nothing: the type skips per-resource entitlements in favor of StaticEntitlements.
+func (r *roleAssignmentResourceType) Entitlements(_ context.Context, _ *v2.Resource, _ rs.SyncOpAttrs) ([]*v2.Entitlement, *rs.SyncOpResults, error) {
+	return nil, &rs.SyncOpResults{}, nil
+}
+
+// StaticEntitlements declares the entitlement every binding has. The display name and description are left
+// empty so the SDK fills them in from each binding.
+func (r *roleAssignmentResourceType) StaticEntitlements(_ context.Context, _ rs.SyncOpAttrs) ([]*v2.Entitlement, *rs.SyncOpResults, error) {
 	if !r.enabled {
 		return nil, &rs.SyncOpResults{}, nil
 	}
 	return []*v2.Entitlement{
 		ent.NewAssignmentEntitlement(
-			resource,
+			nil,
 			roleAssignmentEntitlement,
 			ent.WithGrantableTo(resourceTypeUser, resourceTypeServiceUser),
-			ent.WithDisplayName(resource.DisplayName),
-			ent.WithDescription(fmt.Sprintf("%s in SentinelOne", resource.DisplayName)),
+			// The constructor defaults the name to the slug, which would replace each binding's own name.
+			ent.WithDisplayName(""),
 		),
 	}, &rs.SyncOpResults{}, nil
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/pagination"
+	ent "github.com/conductorone/baton-sdk/pkg/types/entitlement"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -121,6 +122,9 @@ func TestSyncFlagOn(t *testing.T) {
 			if e.Slug != roleAssignmentEntitlement {
 				t.Errorf("binding entitlement slug = %q", e.Slug)
 			}
+			if want := wantBindings[e.Resource.Id.Resource].name; e.DisplayName != want || e.Description != want+" in SentinelOne" {
+				t.Errorf("binding %s entitlement name = %q, description = %q", e.Resource.Id.Resource, e.DisplayName, e.Description)
+			}
 			entsPerBinding[e.Resource.Id.Resource]++
 		case resourceTypeRole.Id:
 			t.Errorf("legacy role entitlement emitted: %s", e.Id)
@@ -174,17 +178,14 @@ func TestRoleAssignmentGrantIsUnimplemented(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ents, _, err := roleAssignmentBuilder(nil, true).Entitlements(ctx, binding, rs.SyncOpAttrs{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	entitlement := ent.NewAssignmentEntitlement(binding, roleAssignmentEntitlement)
 	principal := &v2.Resource{Id: &v2.ResourceId{ResourceType: resourceTypeUser.Id, Resource: "u1"}}
 
-	_, err = server.Grant(ctx, &v2.GrantManagerServiceGrantRequest{Entitlement: ents[0], Principal: principal})
+	_, err = server.Grant(ctx, &v2.GrantManagerServiceGrantRequest{Entitlement: entitlement, Principal: principal})
 	if status.Code(err) != codes.Unimplemented {
 		t.Errorf("Grant error = %v, want Unimplemented", err)
 	}
-	_, err = server.Revoke(ctx, &v2.GrantManagerServiceRevokeRequest{Grant: &v2.Grant{Entitlement: ents[0], Principal: principal}})
+	_, err = server.Revoke(ctx, &v2.GrantManagerServiceRevokeRequest{Grant: &v2.Grant{Entitlement: entitlement, Principal: principal}})
 	if status.Code(err) != codes.Unimplemented {
 		t.Errorf("Revoke error = %v, want Unimplemented", err)
 	}
@@ -285,10 +286,10 @@ func TestRoleAssignmentRegisteredButInertWhenFlagOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ents, results, err := off.Entitlements(ctx, binding, rs.SyncOpAttrs{})
+	ents, results, err := off.StaticEntitlements(ctx, rs.SyncOpAttrs{})
 	next = resultsToken(results)
 	if err != nil || len(ents) != 0 || next != "" {
-		t.Errorf("Entitlements with use-rbac off = %d, next %q, err %v; want none", len(ents), next, err)
+		t.Errorf("StaticEntitlements with use-rbac off = %d, next %q, err %v; want none", len(ents), next, err)
 	}
 	grants, results, err := off.Grants(ctx, binding, rs.SyncOpAttrs{})
 	next = resultsToken(results)
