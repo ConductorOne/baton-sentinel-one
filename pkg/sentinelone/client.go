@@ -104,6 +104,12 @@ const (
 	rolesEndpoint        = "rbac/roles"
 )
 
+const (
+	limitParam = "limit"
+	// maxPageSize is the largest page the list endpoints accept.
+	maxPageSize = "1000"
+)
+
 func NewClient(httpClient *http.Client, baseUrl, token string) *Client {
 	return &Client{
 		httpClient: uhttp.NewBaseHttpClient(httpClient),
@@ -242,6 +248,11 @@ func createParams(params ParamsMap) url.Values {
 
 	for k, v := range params {
 		urlParams.Add(k, v)
+	}
+
+	// Without a limit the API returns small pages, which multiplies the calls per sync.
+	if !urlParams.Has(limitParam) {
+		urlParams.Set(limitParam, maxPageSize)
 	}
 
 	// this will speed up the execution time.
