@@ -17,6 +17,7 @@ import (
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/pagination"
 	ent "github.com/conductorone/baton-sdk/pkg/types/entitlement"
+	"github.com/conductorone/baton-sdk/pkg/types/grant"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -371,7 +372,7 @@ func TestRoleAssignmentGrant(t *testing.T) {
 	tests := []struct {
 		name          string
 		user          map[string]any
-		wantCode      codes.Code
+		wantDeclined  string
 		wantAnnotated bool
 		wantPuts      []string
 	}{
@@ -391,19 +392,24 @@ func TestRoleAssignmentGrant(t *testing.T) {
 			wantPuts: []string{`{"data":{"scope":"account","scopeRoles":[{"id":"1002","roleId":"12"},{"id":"1001","roleId":"10"}]}}`},
 		},
 		{
-			name:     "user scope differs from binding scope",
-			user:     testUser(scopeTypeSite, scopeRoleJSON(testSiteID, testOtherRole)),
-			wantCode: codes.FailedPrecondition,
+			name:         "user scope differs from binding scope",
+			user:         testUser(scopeTypeSite, scopeRoleJSON(testSiteID, testOtherRole)),
+			wantDeclined: `has site scope and cannot be granted a role at account level`,
 		},
 		{
-			name:     "refuses when another entry has no role ID",
-			user:     testUser(scopeTypeAccount, scopeRoleWithoutID("1002")),
-			wantCode: codes.FailedPrecondition,
+			name:         "refuses when another entry has no role ID",
+			user:         testUser(scopeTypeAccount, scopeRoleWithoutID("1002")),
+			wantDeclined: `has a role without an ID on scope "1002"`,
 		},
 		{
-			name:     "refuses when the entry on the same scope has no role ID",
-			user:     testUser(scopeTypeAccount, scopeRoleWithoutID(testAccountID)),
-			wantCode: codes.FailedPrecondition,
+			name:         "refuses when the entry on the same scope has no role ID",
+			user:         testUser(scopeTypeAccount, scopeRoleWithoutID(testAccountID)),
+			wantDeclined: `has a role without an ID on scope "1001"`,
+		},
+		{
+			name:         "refuses when the user has no scope",
+			user:         testUser("", scopeRoleJSON(testAccountID, testOtherRole)),
+			wantDeclined: "has no scope",
 		},
 		{
 			name:          "already held next to an entry without a role ID",
@@ -429,11 +435,14 @@ func TestRoleAssignmentGrant(t *testing.T) {
 				}
 				assertPuts(t, puts, tt.wantPuts...)
 
-				if tt.wantCode != codes.OK {
-					if status.Code(err) != tt.wantCode {
-						t.Fatalf("error = %v, want %s", err, tt.wantCode)
+				if tt.wantDeclined != "" {
+					reason, declined := grant.IsErrGrantCancelled(err)
+					if !declined || !strings.Contains(reason, tt.wantDeclined) {
+						t.Fatalf("error = %v, want a declined grant containing %q", err, tt.wantDeclined)
 					}
-					assertOnePrefix(t, err)
+					if status.Code(err) != codes.FailedPrecondition {
+						t.Errorf("code = %s, want FailedPrecondition", status.Code(err))
+					}
 					return
 				}
 				if err != nil {

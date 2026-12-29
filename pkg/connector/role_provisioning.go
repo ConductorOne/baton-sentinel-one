@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
+	"github.com/conductorone/baton-sdk/pkg/types/grant"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"github.com/conductorone/baton-sdk/pkg/uhttp"
 	"github.com/grpc-ecosystem/go-grpc-middleware/logging/zap/ctxzap"
@@ -140,24 +141,23 @@ func resolveRoleAssignmentTarget(principal *v2.Resource, entitlement *v2.Entitle
 	}, nil
 }
 
-// checkRewritable refuses a user whose scope or roles can't be sent back intact.
+// rewriteBlocker returns why the user's scope or roles can't be sent back intact, or "" when they can.
 // An update rewrites the whole scopeRoles list, so an entry without a role ID would be sent with an empty one.
-func checkRewritable(user *userRoles, t *roleGrantTarget) error {
+func rewriteBlocker(user *userRoles, t *roleGrantTarget) string {
 	if user.scope == "" {
-		return uhttp.WrapErrors(codes.FailedPrecondition,
-			fmt.Sprintf("baton-sentinel-one: %s has no scope, so their roles can't be updated safely", t.userLabel()))
+		return fmt.Sprintf("%s has no scope, so their roles can't be updated safely", t.userLabel())
 	}
 	for _, e := range user.scopeRoles {
 		if e.RoleID == "" {
-			return uhttp.WrapErrors(codes.FailedPrecondition,
-				fmt.Sprintf("baton-sentinel-one: %s has a role without an ID on scope %q, so their roles can't be updated safely", t.userLabel(), e.ID))
+			return fmt.Sprintf("%s has a role without an ID on scope %q, so their roles can't be updated safely", t.userLabel(), e.ID)
 		}
 	}
-	return nil
+	return ""
 }
 
 // grantScopeRole adds the role on the scope to the user's scopeRoles through a read-modify-write.
 // It returns true when the user already held the role, in which case nothing is written.
+// Deliberate refusals are returned as cancelled grants, so C1 shows the reason instead of a connector failure.
 func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGrantTarget) (bool, error) {
 	user, err := getUserRoles(ctx, client, t)
 	if err != nil {
@@ -169,14 +169,13 @@ func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGran
 		return true, nil
 	}
 
-	// UNVERIFIED (Phase 0 Q4): mixing account- and site-level roles on one user is not confirmed, so it is refused.
-	if user.scope != t.scopeType {
-		return false, uhttp.WrapErrors(codes.FailedPrecondition,
-			fmt.Sprintf("baton-sentinel-one: %s has %s scope and cannot be granted a %s-level role", t.userLabel(), user.scope, t.scopeType))
+	if reason := rewriteBlocker(user, t); reason != "" {
+		return false, grant.NewErrGrantCancelled(reason)
 	}
 
-	if err := checkRewritable(user, t); err != nil {
-		return false, err
+	// UNVERIFIED (Phase 0 Q4): mixing account- and site-level roles on one user is not confirmed, so it is refused.
+	if user.scope != t.scopeType {
+		return false, grant.NewErrGrantCancelled(fmt.Sprintf("%s has %s scope and cannot be granted a role at %s level", t.userLabel(), user.scope, t.scopeType))
 	}
 
 	// UNVERIFIED (Phase 0 Q8): users with source sso or scim may be managed by the IdP; no guard until confirmed.
@@ -235,8 +234,8 @@ func revokeScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGra
 		return true, nil
 	}
 
-	if err := checkRewritable(user, t); err != nil {
-		return false, err
+	if reason := rewriteBlocker(user, t); reason != "" {
+		return false, uhttp.WrapErrors(codes.FailedPrecondition, "baton-sentinel-one: "+reason)
 	}
 
 	scopeRoles := removeScopeRole(user.scopeRoles, t.scopeID, t.roleID)
