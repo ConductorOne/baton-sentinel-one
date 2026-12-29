@@ -2,18 +2,20 @@ package connector
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
-	ent "github.com/conductorone/baton-sdk/pkg/types/entitlement"
+	"github.com/conductorone/baton-sdk/pkg/pagination"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
@@ -125,6 +127,10 @@ func TestSyncFlagOn(t *testing.T) {
 				t.Errorf("binding %s entitlement name = %q, description = %q", e.Resource.Id.Resource, e.DisplayName, e.Description)
 			}
 			entsPerBinding[e.Resource.Id.Resource]++
+			wantGroup := strings.Replace(wantBindings[e.Resource.Id.Resource].parent, ":", "-role:", 1)
+			if got := exclusionGroup(t, e); got != wantGroup {
+				t.Errorf("binding %s exclusion group = %q, want %q", e.Resource.Id.Resource, got, wantGroup)
+			}
 		case resourceTypeRole.Id:
 			t.Errorf("legacy role entitlement emitted: %s", e.Id)
 		}
@@ -158,38 +164,6 @@ func TestSyncFlagOn(t *testing.T) {
 	}
 }
 
-func TestRoleAssignmentGrantIsUnimplemented(t *testing.T) {
-	ctx := context.Background()
-	srv := newRBACFixtureServer(t)
-	c, err := New(ctx, srv.URL, "test-token", true, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	server, err := connectorbuilder.NewConnector(ctx, c)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	binding, err := roleAssignmentResource(
-		scopeRoleEntry("r1", "Admin", "1001"),
-		&v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: "1001"},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	entitlement := ent.NewAssignmentEntitlement(binding, roleAssignmentEntitlement)
-	principal := &v2.Resource{Id: &v2.ResourceId{ResourceType: resourceTypeUser.Id, Resource: "u1"}}
-
-	_, err = server.Grant(ctx, &v2.GrantManagerServiceGrantRequest{Entitlement: entitlement, Principal: principal})
-	if status.Code(err) != codes.Unimplemented {
-		t.Errorf("Grant error = %v, want Unimplemented", err)
-	}
-	_, err = server.Revoke(ctx, &v2.GrantManagerServiceRevokeRequest{Grant: &v2.Grant{Entitlement: entitlement, Principal: principal}})
-	if status.Code(err) != codes.Unimplemented {
-		t.Errorf("Revoke error = %v, want Unimplemented", err)
-	}
-}
-
 func TestRolesOnScopeMatchesExactScope(t *testing.T) {
 	roles := []sentinelone.Role{
 		scopeRoleEntry("r1", "Admin", "1001"),
@@ -200,7 +174,7 @@ func TestRolesOnScopeMatchesExactScope(t *testing.T) {
 	if len(got) != 1 || got[0].RoleID != "r1" {
 		t.Errorf("rolesOnScope(1001) = %+v", got)
 	}
-	if hasRoleOnScope(roles, "2001", "r1") {
+	if hasScopeRole(roles, "2001", "r1") {
 		t.Error("account-level role must not match a site scope")
 	}
 }
@@ -246,14 +220,118 @@ func TestRoleAssignmentRegisteredButInertWhenFlagOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ents, results, err := off.StaticEntitlements(ctx, rs.SyncOpAttrs{})
+	ents, results, err := off.Entitlements(ctx, binding, rs.SyncOpAttrs{})
 	next = resultsToken(results)
 	if err != nil || len(ents) != 0 || next != "" {
-		t.Errorf("StaticEntitlements with use-rbac off = %d, next %q, err %v; want none", len(ents), next, err)
+		t.Errorf("Entitlements with use-rbac off = %d, next %q, err %v; want none", len(ents), next, err)
 	}
 	grants, results, err := off.Grants(ctx, binding, rs.SyncOpAttrs{})
 	next = resultsToken(results)
 	if err != nil || len(grants) != 0 || next != "" {
 		t.Errorf("Grants with use-rbac off = %d, next %q, err %v; want none", len(grants), next, err)
+	}
+}
+
+// C1 routes requests by the connector's provision capability, so it must be reported only with use-rbac on.
+func TestProvisionCapabilityFollowsUseRBAC(t *testing.T) {
+	ctx := context.Background()
+	srv := newRBACFixtureServer(t)
+
+	for _, useRBAC := range []bool{false, true} {
+		c, err := New(ctx, srv.URL, "test-token", useRBAC, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		server, err := connectorbuilder.NewConnector(ctx, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		md, err := server.GetMetadata(ctx, &v2.ConnectorServiceGetMetadataRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		caps := md.GetMetadata().GetCapabilities()
+		if got := slices.Contains(caps.GetConnectorCapabilities(), v2.Capability_CAPABILITY_PROVISION); got != useRBAC {
+			t.Errorf("use-rbac=%v: connector provision capability = %v", useRBAC, got)
+		}
+		found := false
+		for _, rt := range caps.GetResourceTypeCapabilities() {
+			if rt.GetResourceType().GetId() != resourceTypeRoleAssignment.Id {
+				continue
+			}
+			found = true
+			if got := slices.Contains(rt.GetCapabilities(), v2.Capability_CAPABILITY_PROVISION); got != useRBAC {
+				t.Errorf("use-rbac=%v: role_assignment provision capability = %v", useRBAC, got)
+			}
+		}
+		if !found {
+			t.Errorf("use-rbac=%v: role_assignment is missing from the capabilities", useRBAC)
+		}
+	}
+}
+
+// exclusionGroup returns the entitlement's exclusion group ID, or "" when it has none.
+func exclusionGroup(t *testing.T, e *v2.Entitlement) string {
+	t.Helper()
+	group := &v2.EntitlementExclusionGroup{}
+	annos := annotations.Annotations(e.Annotations)
+	if _, err := annos.Pick(group); err != nil {
+		t.Fatal(err)
+	}
+	return group.GetExclusionGroupId()
+}
+
+func TestExclusionGroupStaysWithinSDKLimit(t *testing.T) {
+	const roles, pageSize = 60, 20
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		users := []map[string]any{}
+		next := ""
+		if strings.HasSuffix(r.URL.Path, "/users") {
+			start, _ := strconv.Atoi(r.URL.Query().Get("cursor"))
+			for i := start; i < start+pageSize; i++ {
+				users = append(users, testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, strconv.Itoa(i+1))))
+			}
+			if start+pageSize < roles {
+				next = strconv.Itoa(start + pageSize)
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": users, "pagination": map[string]any{"nextCursor": next}})
+	}))
+	t.Cleanup(srv.Close)
+
+	ctx := context.Background()
+	b := newTestRoleAssignmentBuilder(t, srv.URL)
+	account := &v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: testAccountID}
+
+	store := newTestSessionStore()
+	bindings, grouped, token := 0, 0, ""
+	for {
+		attrs := rs.SyncOpAttrs{Session: store, PageToken: pagination.Token{Token: token}}
+		first, _, err := b.List(ctx, account, attrs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// A retried page must return the same bindings with the same marks.
+		res, results, err := b.List(ctx, account, attrs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.EqualFunc(first, res, func(a, b *v2.Resource) bool { return proto.Equal(a, b) }) {
+			t.Fatalf("page %q changed when retried", token)
+		}
+		for _, r := range res {
+			bindings++
+			if exclusionGroup(t, bindingEntitlement(t, r)) != "" {
+				grouped++
+			}
+		}
+		if token = results.NextPageToken; token == "" {
+			break
+		}
+	}
+	if bindings != roles || grouped != maxExclusionGroupSize {
+		t.Errorf("got %d bindings with %d in the exclusion group, want %d and %d", bindings, grouped, roles, maxExclusionGroupSize)
 	}
 }

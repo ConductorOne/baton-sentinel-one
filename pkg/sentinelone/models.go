@@ -44,6 +44,8 @@ type Role struct {
 	RoleID   string `json:"roleId,omitempty"`
 	ID       string `json:"id"`
 	Name     string `json:"name"`
+	// PredefinedRole is set only by the roles endpoint, on roles that SentinelOne provides.
+	PredefinedRole bool `json:"predefinedRole,omitempty"`
 }
 
 // ScopeRoleAssignment is the {id, roleId} pair sent when writing a user's scopeRoles.
@@ -60,8 +62,10 @@ type CreateUserRequest struct {
 	ScopeRoles []ScopeRoleAssignment `json:"scopeRoles"`
 }
 
-// UpdateUserRequest is the PUT /users/{id} payload. ScopeRoles replaces the user's whole assignment list.
+// UpdateUserRequest is the PUT /users/{id} and PUT /service-users/{id} payload. ScopeRoles replaces the user's whole assignment list.
+// Scope is tenant, account or site. The API requires it for console users.
 type UpdateUserRequest struct {
+	Scope      string                `json:"scope"`
 	ScopeRoles []ScopeRoleAssignment `json:"scopeRoles"`
 }
 

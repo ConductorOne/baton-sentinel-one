@@ -220,7 +220,7 @@ func (c *Client) GetSites(ctx context.Context, params ParamsMap) ([]Site, string
 }
 
 // GetPredefinedRoles returns a list of all predefined roles.
-func (c *Client) GetPredefinedRoles(ctx context.Context, params ParamsMap) ([]Role, string, error) {
+func (c *Client) GetPredefinedRoles(ctx context.Context, params ParamsMap, opts ...uhttp.RequestOption) ([]Role, string, error) {
 	var queryParams url.Values
 	if params != nil {
 		queryParams = createParams(params)
@@ -232,7 +232,7 @@ func (c *Client) GetPredefinedRoles(ctx context.Context, params ParamsMap) ([]Ro
 	}
 
 	var res Response[Role]
-	if err := c.doRequest(ctx, http.MethodGet, rawURL, nil, &res, queryParams); err != nil {
+	if err := c.doRequest(ctx, http.MethodGet, rawURL, nil, &res, queryParams, opts...); err != nil {
 		return nil, "", err
 	}
 
@@ -241,6 +241,24 @@ func (c *Client) GetPredefinedRoles(ctx context.Context, params ParamsMap) ([]Ro
 	}
 
 	return res.Data, "", nil
+}
+
+// FindPredefinedRole returns the SentinelOne-provided role with that exact name, or nil if there is none.
+// GET /rbac/roles?name=...&predefinedRole=true; the token's user needs a role that can view roles.
+// The GET cache is bypassed, because it also keeps errors returned in an HTTP 200 body.
+func (c *Client) FindPredefinedRole(ctx context.Context, name string) (*Role, error) {
+	roles, _, err := c.GetPredefinedRoles(ctx, ParamsMap{"name": name, "predefinedRole": "true", "limit": "1000"}, uhttp.WithNoCache())
+	if err != nil {
+		return nil, err
+	}
+
+	// Check locally too, so a custom role with the same name is never returned.
+	for i := range roles {
+		if roles[i].PredefinedRole && roles[i].Name == name && roles[i].ID != "" {
+			return &roles[i], nil
+		}
+	}
+	return nil, nil
 }
 
 func createParams(params ParamsMap) url.Values {

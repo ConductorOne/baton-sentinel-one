@@ -23,6 +23,18 @@ func (c *Client) userURL(userID string) (string, error) {
 	return rawURL, nil
 }
 
+// serviceUserURL returns the URL of a single service user: {baseUrl}/service-users/{userID}.
+func (c *Client) serviceUserURL(userID string) (string, error) {
+	if userID == "" {
+		return "", fmt.Errorf("baton-sentinel-one: service user ID is required")
+	}
+	rawURL, err := url.JoinPath(c.baseUrl, serviceUsersEndpoint, url.PathEscape(userID))
+	if err != nil {
+		return "", fmt.Errorf("baton-sentinel-one: failed to build service user URL: %w", err)
+	}
+	return rawURL, nil
+}
+
 // GetUser returns a single console user, bypassing the GET cache.
 // GET /users/{id}; the token's user needs a role that can view users at the user's scope.
 // A 404 may mean the user is outside the token's scope rather than gone.
@@ -38,6 +50,25 @@ func (c *Client) GetUser(ctx context.Context, userID string) (*User, error) {
 	}
 	if res.Data.ID == "" {
 		return nil, fmt.Errorf("baton-sentinel-one: get user %s: response has no user", userID)
+	}
+
+	return &res.Data, nil
+}
+
+// GetServiceUser returns a single service user, bypassing the GET cache.
+// GET /service-users/{id}; the token's user needs a role that can view service users.
+func (c *Client) GetServiceUser(ctx context.Context, userID string) (*ServiceUser, error) {
+	rawURL, err := c.serviceUserURL(userID)
+	if err != nil {
+		return nil, err
+	}
+
+	var res singleResponse[ServiceUser]
+	if err := c.doRequest(ctx, http.MethodGet, rawURL, nil, &res, nil, uhttp.WithNoCache()); err != nil {
+		return nil, err
+	}
+	if res.Data.ID == "" {
+		return nil, fmt.Errorf("baton-sentinel-one: get service user %s: response has no service user", userID)
 	}
 
 	return &res.Data, nil
@@ -98,16 +129,29 @@ func (c *Client) CreateUser(ctx context.Context, user CreateUserRequest) (*User,
 	return &res.Data, nil
 }
 
-// UpdateUserScopeRoles replaces the user's whole scopeRoles list.
+// UpdateUserScopeRoles replaces the user's whole scopeRoles list. scope is the user's current scope, which the API requires.
 // PUT /users/{id}; the token's user needs the Admin role at the scopes being changed.
-func (c *Client) UpdateUserScopeRoles(ctx context.Context, userID string, scopeRoles []ScopeRoleAssignment) error {
+func (c *Client) UpdateUserScopeRoles(ctx context.Context, userID, scope string, scopeRoles []ScopeRoleAssignment) error {
 	rawURL, err := c.userURL(userID)
 	if err != nil {
 		return err
 	}
 
 	var res ErrorResponse
-	body := dataEnvelope[UpdateUserRequest]{Data: UpdateUserRequest{ScopeRoles: scopeRoles}}
+	body := dataEnvelope[UpdateUserRequest]{Data: UpdateUserRequest{Scope: scope, ScopeRoles: scopeRoles}}
+	return c.doWrite(ctx, http.MethodPut, rawURL, body, &res)
+}
+
+// UpdateServiceUserScopeRoles replaces the service user's whole scopeRoles list.
+// PUT /service-users/{id}; the token's user needs a role that can edit service users.
+func (c *Client) UpdateServiceUserScopeRoles(ctx context.Context, userID, scope string, scopeRoles []ScopeRoleAssignment) error {
+	rawURL, err := c.serviceUserURL(userID)
+	if err != nil {
+		return err
+	}
+
+	var res ErrorResponse
+	body := dataEnvelope[UpdateUserRequest]{Data: UpdateUserRequest{Scope: scope, ScopeRoles: scopeRoles}}
 	return c.doWrite(ctx, http.MethodPut, rawURL, body, &res)
 }
 

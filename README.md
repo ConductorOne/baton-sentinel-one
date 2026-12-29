@@ -65,7 +65,15 @@ With `--use-rbac` (`BATON_USE_RBAC=true`), the connector instead syncs `role_ass
 - The legacy role entitlements and grants are no longer synced.
 - Only role assignments held by at least one user or service user are synced.
 - Tenant-scoped role assignments are not synced, because they have no account or site.
-- Role assignments are sync-only: granting or revoking them is not supported.
+- The `assigned` entitlement can be granted and revoked for users and service users.
+
+When it grants or revokes a role, for users and service users alike, the connector follows these rules:
+
+- It assigns one role per account or site: granting a role replaces the user's existing role on that scope and reports the replaced grant to C1. The role assignments of a scope share an exclusion group, limited to the first 50 because the SDK fails a sync with larger groups.
+- It doesn't change the user's level: granting a site-level role on an account-level user (or the reverse) fails, and so does any grant to a tenant-level user.
+- When it revokes a user's last role, it moves the user to SentinelOne's predefined Viewer role on the same scope. Revoking Viewer as the last role fails; delete the user instead.
+- The API token needs permission to view and edit users and service users, and to view roles.
+- Concurrent grants for the same user can overwrite each other.
 
 The flag defaults to `false` on the command line and for existing connectors. C1 pre-fills it as enabled for new connectors.
 

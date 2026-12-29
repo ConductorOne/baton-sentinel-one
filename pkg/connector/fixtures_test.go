@@ -14,7 +14,6 @@ import (
 	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/pagination"
-	ent "github.com/conductorone/baton-sdk/pkg/types/entitlement"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -276,9 +275,6 @@ func runSync(t *testing.T, ctx context.Context, syncers []connectorbuilder.Resou
 			if i > 100 {
 				t.Fatalf("entitlements pagination did not terminate")
 			}
-			if rtAnnos.Contains(&v2.SkipEntitlements{}) {
-				break
-			}
 			ents, results, err := s.Entitlements(ctx, r, rs.SyncOpAttrs{PageToken: pagination.Token{Token: token}})
 			if err != nil {
 				t.Fatalf("entitlements %s: %v", r.Id.Resource, err)
@@ -310,35 +306,6 @@ func runSync(t *testing.T, ctx context.Context, syncers []connectorbuilder.Resou
 				break
 			}
 			token = next
-		}
-	}
-
-	// Static entitlements are templates that the SDK copies to every resource of the type.
-	for _, s := range syncers {
-		static, ok := s.(connectorbuilder.StaticEntitlementSyncerV2)
-		if !ok {
-			continue
-		}
-		templates, _, err := static.StaticEntitlements(ctx, rs.SyncOpAttrs{})
-		if err != nil {
-			t.Fatalf("static entitlements %s: %v", s.ResourceType(ctx).Id, err)
-		}
-		for _, r := range all {
-			if r.Id.ResourceType != s.ResourceType(ctx).Id {
-				continue
-			}
-			for _, tmpl := range templates {
-				e := proto.Clone(tmpl).(*v2.Entitlement)
-				e.Resource = r
-				e.Id = ent.NewEntitlementID(r, tmpl.Slug)
-				if e.DisplayName == "" {
-					e.DisplayName = r.DisplayName
-				}
-				if e.Description == "" {
-					e.Description = r.Description
-				}
-				out.Entitlements = append(out.Entitlements, canonicalJSON(t, e))
-			}
 		}
 	}
 
