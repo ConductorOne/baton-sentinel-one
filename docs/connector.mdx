@@ -1,8 +1,8 @@
 ---
 title: Set up a SentinelOne connector
 og:title: Set up a SentinelOne connector - C1 docs
-og:description: "C1 provides identity governance and just-in-time provisioning for SentinelOne. Integrate your SentinelOne instance with C1 to run user access reviews (UARs), enable just-in-time access requests, and automatically provision and deprovision accounts."
-description: "C1 provides identity governance and just-in-time provisioning for SentinelOne. Integrate your SentinelOne instance with C1 to run user access reviews (UARs), enable just-in-time access requests, and automatically provision and deprovision accounts."
+og:description: "C1 provides identity governance and just-in-time provisioning for SentinelOne. Integrate your SentinelOne instance with C1 to run user access reviews (UARs), enable just-in-time access requests, and automatically provision and deprovision access."
+description: "C1 provides identity governance and just-in-time provisioning for SentinelOne. Integrate your SentinelOne instance with C1 to run user access reviews (UARs), enable just-in-time access requests, and automatically provision and deprovision access."
 sidebarTitle: SentinelOne
 ---
 
@@ -55,6 +55,17 @@ When the setting is on, keep in mind:
 - Only role assignments that at least one user or service user holds are synced.
 - Roles held at the tenant level are not synced.
 
+To turn on role assignments for a connector that has already synced, follow these steps in order:
+
+1. On the connector's **Capabilities & configuration** page, enable the **Role Assignment** resource type and make sure **Account** and **Site** are enabled too. Role assignments are found through accounts and sites.
+2. Turn on the setting. For a cloud-hosted connector, edit the connector's settings, select **Use RBAC role assignments**, and save. For a self-hosted connector, set `BATON_USE_RBAC: "true"` and restart the connector. If you also set `BATON_SYNC_RESOURCE_TYPES`, add `role_assignment`, `account` and `site` to it first; otherwise the sync fails.
+
+The change applies on the next sync.
+
+<Warning>
+Don't skip the first step. C1 doesn't add new resource types to a connector that has already synced. If you turn on the setting without all three resource types enabled, the sync either fails with an error (cloud-hosted) or removes SentinelOne role access from C1 (self-hosted).
+</Warning>
+
 ### Requesting and removing role assignments
 
 With the setting on, C1 can grant and revoke role assignments for users and service users, including roles on an account or site that nobody holds yet. C1 follows these rules for both:
@@ -66,18 +77,7 @@ With the setting on, C1 can grant and revoke role assignments for users and serv
 - C1 doesn't remove the Viewer role when it is the user's last role. To remove all of a user's access, delete the user. Delete service users in the SentinelOne management console.
 - Removing or replacing a service user's role can **break the integrations that use its API token**. If the connector's own API token belongs to a service user, changing that service user's role can stop C1 from working with SentinelOne.
 - The API token needs permission to view and edit users and service users, and to view roles.
-- Avoid requesting several roles for the same user at the same time. Each change rewrites the user's role list, so simultaneous changes can overwrite each other.
-
-To turn on role assignments for a connector that has already synced, follow these steps in order:
-
-1. On the connector's **Capabilities & configuration** page, enable the **Role Assignment** resource type and make sure **Account** and **Site** are enabled too. Role assignments are found through accounts and sites.
-2. Turn on the setting. For a cloud-hosted connector, edit the connector's settings, select **Use RBAC role assignments**, and save. For a self-hosted connector, set `BATON_USE_RBAC: "true"` and restart the connector. If you also set `BATON_SYNC_RESOURCE_TYPES`, add `role_assignment`, `account` and `site` to it first; otherwise the sync fails.
-
-The change applies on the next sync.
-
-<Warning>
-Don't skip the first step. C1 doesn't add new resource types to a connector that has already synced. If you turn on the setting without all three resource types enabled, the sync either fails with an error (cloud-hosted) or removes SentinelOne role access from C1 (self-hosted).
-</Warning>
+- Avoid requesting several roles for the same user at the same time. Simultaneous changes can overwrite each other.
 
 ## Gather SentinelOne credentials 
 
