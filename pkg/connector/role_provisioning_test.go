@@ -789,3 +789,34 @@ func TestRoleAssignmentProvisioningWiring(t *testing.T) {
 func hasAnnotation(annos annotations.Annotations, msg proto.Message) bool {
 	return annos.Contains(msg)
 }
+
+// The SDK caches every HTTP 200, so a failed or empty answer must not be reused by the next lookup.
+func TestFallbackRoleLookupRecoversAfterBadAnswer(t *testing.T) {
+	for name, firstBody := range map[string]string{
+		"error in a 200 body": `{"errors":[{"code":5030010,"title":"Unavailable"}]}`,
+		"empty list":          `{"data":[]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			requests := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				requests++
+				w.Header().Set("Content-Type", "application/json")
+				if requests == 1 {
+					_, _ = w.Write([]byte(firstBody))
+					return
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{"data": []any{roleJSON(testViewerID, fallbackRoleName, true)}})
+			}))
+			t.Cleanup(srv.Close)
+
+			client := newTestRoleAssignmentBuilder(t, srv.URL).client
+			if role, _ := client.FindPredefinedRole(context.Background(), fallbackRoleName); role != nil {
+				t.Fatalf("first lookup found %+v, want none", *role)
+			}
+			role, err := client.FindPredefinedRole(context.Background(), fallbackRoleName)
+			if err != nil || role == nil || role.ID != testViewerID {
+				t.Fatalf("second lookup = %+v, %v; want role %s", role, err, testViewerID)
+			}
+		})
+	}
+}
