@@ -10,7 +10,6 @@ import (
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
-	"github.com/conductorone/baton-sdk/pkg/pagination"
 	ent "github.com/conductorone/baton-sdk/pkg/types/entitlement"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"google.golang.org/grpc/codes"
@@ -203,45 +202,6 @@ func TestRolesOnScopeMatchesExactScope(t *testing.T) {
 	}
 	if hasRoleOnScope(roles, "2001", "r1") {
 		t.Error("account-level role must not match a site scope")
-	}
-}
-
-func TestSeenPageTokenAcceptsLegacyBag(t *testing.T) {
-	legacy := &pagination.Bag{}
-	legacy.Push(pagination.PageState{ResourceTypeID: resourceTypeUser.Id, Token: "abc"})
-	token, err := legacy.Marshal()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	bag, page, seen, err := parseSeenPageToken(token, &v2.ResourceId{ResourceType: resourceTypeRole.Id})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bag.ResourceTypeID() != resourceTypeUser.Id || page != "abc" || len(seen) != 0 {
-		t.Errorf("legacy token parsed as type=%s page=%s seen=%v", bag.ResourceTypeID(), page, seen)
-	}
-
-	seen["r1"] = struct{}{}
-	next, err := marshalSeenPageToken(bag, seen)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, page, seen, err = parseSeenPageToken(next, &v2.ResourceId{ResourceType: resourceTypeRole.Id})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := seen["r1"]; !ok || page != "abc" {
-		t.Errorf("round trip lost state: page=%s seen=%v", page, seen)
-	}
-
-	bag.Pop()
-	empty, err := marshalSeenPageToken(bag, seen)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if empty != "" {
-		t.Errorf("finished bag must produce an empty token, got %q", empty)
 	}
 }
 

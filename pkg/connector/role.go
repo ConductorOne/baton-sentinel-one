@@ -82,7 +82,7 @@ func roleResource(ctx context.Context, role *sentinelone.Role, useRBAC bool) (*v
 }
 
 func (r *roleResourceType) List(ctx context.Context, parentId *v2.ResourceId, opts rs.SyncOpAttrs) ([]*v2.Resource, *rs.SyncOpResults, error) {
-	bag, page, seen, err := parseSeenPageToken(opts.PageToken.Token, &v2.ResourceId{ResourceType: resourceTypeRole.Id})
+	bag, page, err := parsePageToken(opts.PageToken.Token, &v2.ResourceId{ResourceType: resourceTypeRole.Id})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -159,23 +159,23 @@ func (r *roleResourceType) List(ctx context.Context, parentId *v2.ResourceId, op
 		return nil, nil, fmt.Errorf("unexpected resource type while fetching roles")
 	}
 
-	// Roles come from several sources and every holder repeats them, so emit each role ID once.
-	var rv []*v2.Resource
+	var roles []*v2.Resource
 	for _, role := range allRoles {
 		roleCopy := role
 		rr, err := roleResource(ctx, &roleCopy, r.useRBAC)
 		if err != nil {
 			return nil, nil, err
 		}
-
-		if _, ok := seen[rr.Id.Resource]; ok {
-			continue
-		}
-		seen[rr.Id.Resource] = struct{}{}
-		rv = append(rv, rr)
+		roles = append(roles, rr)
 	}
 
-	pageToken, err := marshalSeenPageToken(bag, seen)
+	// Roles come from several sources and every holder repeats them, so emit each role ID once.
+	rv, err := firstEmissions(ctx, opts.Session, opts.PageToken.Token, roles)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	pageToken, err := bag.Marshal()
 	if err != nil {
 		return nil, nil, err
 	}

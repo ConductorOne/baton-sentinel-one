@@ -129,7 +129,7 @@ func (r *roleAssignmentResourceType) List(ctx context.Context, parentID *v2.Reso
 		return nil, &rs.SyncOpResults{}, nil
 	}
 
-	bag, page, seen, err := parseSeenPageToken(opts.PageToken.Token, &v2.ResourceId{ResourceType: resourceTypeRoleAssignment.Id})
+	bag, page, err := parsePageToken(opts.PageToken.Token, &v2.ResourceId{ResourceType: resourceTypeRoleAssignment.Id})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -175,23 +175,24 @@ func (r *roleAssignmentResourceType) List(ctx context.Context, parentID *v2.Reso
 		return nil, nil, fmt.Errorf("baton-sentinel-one: unexpected resource type %s while listing role assignments", bag.ResourceTypeID())
 	}
 
-	var rv []*v2.Resource
+	var bindings []*v2.Resource
 	for _, principalRoles := range scopeRoles {
 		for _, entry := range rolesOnScope(principalRoles, parentID.Resource) {
-			if _, ok := seen[entry.RoleID]; ok {
-				continue
-			}
-			seen[entry.RoleID] = struct{}{}
-
 			res, err := roleAssignmentResource(entry, parentID)
 			if err != nil {
 				return nil, nil, err
 			}
-			rv = append(rv, res)
+			bindings = append(bindings, res)
 		}
 	}
 
-	pageToken, err := marshalSeenPageToken(bag, seen)
+	// Every holder repeats the binding, so emit each one once.
+	rv, err := firstEmissions(ctx, opts.Session, opts.PageToken.Token, bindings)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	pageToken, err := bag.Marshal()
 	if err != nil {
 		return nil, nil, err
 	}

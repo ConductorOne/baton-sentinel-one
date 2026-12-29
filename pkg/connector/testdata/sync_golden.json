@@ -119,7 +119,7 @@
     "call": "ListResources",
     "resource_type_id": "role",
     "request_page_token": "",
-    "next_page_token": "{\"bag\":\"{\\\"states\\\":null,\\\"current_state\\\":{\\\"token\\\":\\\"c2\\\",\\\"type\\\":\\\"role\\\"}}\",\"seen\":[\"r-admin\"]}",
+    "next_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"role\"}}",
     "annotations": [],
     "items": [
       {
@@ -143,8 +143,8 @@
   {
     "call": "ListResources",
     "resource_type_id": "role",
-    "request_page_token": "{\"bag\":\"{\\\"states\\\":null,\\\"current_state\\\":{\\\"token\\\":\\\"c2\\\",\\\"type\\\":\\\"role\\\"}}\",\"seen\":[\"r-admin\"]}",
-    "next_page_token": "{\"bag\":\"{\\\"states\\\":[{\\\"type\\\":\\\"user\\\"}],\\\"current_state\\\":{\\\"type\\\":\\\"service_user\\\"}}\",\"seen\":[\"r-admin\",\"r-viewer\"]}",
+    "request_page_token": "{\"states\":null,\"current_state\":{\"token\":\"c2\",\"type\":\"role\"}}",
+    "next_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
     "annotations": [],
     "items": [
       {
@@ -168,16 +168,16 @@
   {
     "call": "ListResources",
     "resource_type_id": "role",
-    "request_page_token": "{\"bag\":\"{\\\"states\\\":[{\\\"type\\\":\\\"user\\\"}],\\\"current_state\\\":{\\\"type\\\":\\\"service_user\\\"}}\",\"seen\":[\"r-admin\",\"r-viewer\"]}",
-    "next_page_token": "{\"bag\":\"{\\\"states\\\":[{\\\"type\\\":\\\"user\\\"}],\\\"current_state\\\":{\\\"token\\\":\\\"c2\\\",\\\"type\\\":\\\"service_user\\\"}}\",\"seen\":[\"r-admin\",\"r-viewer\"]}",
+    "request_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"type\":\"service_user\"}}",
+    "next_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"token\":\"c2\",\"type\":\"service_user\"}}",
     "annotations": [],
     "items": []
   },
   {
     "call": "ListResources",
     "resource_type_id": "role",
-    "request_page_token": "{\"bag\":\"{\\\"states\\\":[{\\\"type\\\":\\\"user\\\"}],\\\"current_state\\\":{\\\"token\\\":\\\"c2\\\",\\\"type\\\":\\\"service_user\\\"}}\",\"seen\":[\"r-admin\",\"r-viewer\"]}",
-    "next_page_token": "{\"bag\":\"{\\\"states\\\":[],\\\"current_state\\\":{\\\"type\\\":\\\"user\\\"}}\",\"seen\":[\"r-admin\",\"r-custom\",\"r-viewer\"]}",
+    "request_page_token": "{\"states\":[{\"type\":\"user\"}],\"current_state\":{\"token\":\"c2\",\"type\":\"service_user\"}}",
+    "next_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
     "annotations": [],
     "items": [
       {
@@ -201,15 +201,15 @@
   {
     "call": "ListResources",
     "resource_type_id": "role",
-    "request_page_token": "{\"bag\":\"{\\\"states\\\":[],\\\"current_state\\\":{\\\"type\\\":\\\"user\\\"}}\",\"seen\":[\"r-admin\",\"r-custom\",\"r-viewer\"]}",
-    "next_page_token": "{\"bag\":\"{\\\"states\\\":[],\\\"current_state\\\":{\\\"token\\\":\\\"c2\\\",\\\"type\\\":\\\"user\\\"}}\",\"seen\":[\"r-admin\",\"r-custom\",\"r-viewer\"]}",
+    "request_page_token": "{\"states\":[],\"current_state\":{\"type\":\"user\"}}",
+    "next_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
     "annotations": [],
     "items": []
   },
   {
     "call": "ListResources",
     "resource_type_id": "role",
-    "request_page_token": "{\"bag\":\"{\\\"states\\\":[],\\\"current_state\\\":{\\\"token\\\":\\\"c2\\\",\\\"type\\\":\\\"user\\\"}}\",\"seen\":[\"r-admin\",\"r-custom\",\"r-viewer\"]}",
+    "request_page_token": "{\"states\":[],\"current_state\":{\"token\":\"c2\",\"type\":\"user\"}}",
     "next_page_token": "",
     "annotations": [],
     "items": []

@@ -211,6 +211,7 @@ func runSync(t *testing.T, ctx context.Context, syncers []connectorbuilder.Resou
 	t.Helper()
 	byType := map[string]connectorbuilder.ResourceSyncerV2{}
 	var out syncOutput
+	store := newTestSessionStore()
 	for _, s := range syncers {
 		rt := s.ResourceType(ctx)
 		byType[rt.Id] = s
@@ -225,7 +226,7 @@ func runSync(t *testing.T, ctx context.Context, syncers []connectorbuilder.Resou
 			if i > 100 {
 				t.Fatalf("list pagination did not terminate for %s", s.ResourceType(ctx).Id)
 			}
-			res, results, err := s.List(ctx, parent, rs.SyncOpAttrs{PageToken: pagination.Token{Token: token}})
+			res, results, err := s.List(ctx, parent, rs.SyncOpAttrs{Session: store, PageToken: pagination.Token{Token: token}})
 			if err != nil {
 				t.Fatalf("list %s: %v", s.ResourceType(ctx).Id, err)
 			}

@@ -1,14 +1,15 @@
 package connector
 
 import (
-	"encoding/json"
+	"context"
 	"fmt"
-	"sort"
 	"strings"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/pagination"
+	"github.com/conductorone/baton-sdk/pkg/session"
+	"github.com/conductorone/baton-sdk/pkg/types/sessions"
 )
 
 const (
@@ -41,54 +42,45 @@ func parsePageToken(i string, resourceID *v2.ResourceId) (*pagination.Bag, strin
 	return b, b.PageToken(), nil
 }
 
-// seenPageToken wraps a pagination bag with the IDs already emitted, so resources discovered
-// on several pages are emitted only once per sync.
-type seenPageToken struct {
-	Bag  string   `json:"bag"`
-	Seen []string `json:"seen,omitempty"`
-}
-
-func parseSeenPageToken(token string, resourceID *v2.ResourceId) (*pagination.Bag, string, map[string]struct{}, error) {
-	seen := map[string]struct{}{}
-	bagToken := token
-	if token != "" {
-		var wrapped seenPageToken
-		// Tokens issued before the wrapper existed are plain bags, which have no "bag" key.
-		if err := json.Unmarshal([]byte(token), &wrapped); err == nil && wrapped.Bag != "" {
-			bagToken = wrapped.Bag
-			for _, id := range wrapped.Seen {
-				seen[id] = struct{}{}
-			}
+// firstEmissions returns the resources that no earlier page of this sync emitted, once each.
+//
+// The session store keeps the token of the page that first emitted each resource, not just its ID: a retried
+// page runs with the same token, so it returns the same resources again instead of finding its own IDs and
+// skipping them, which C1 would read as deletions.
+func firstEmissions(ctx context.Context, store sessions.SessionStore, pageToken string, resources []*v2.Resource) ([]*v2.Resource, error) {
+	keys := make([]string, 0, len(resources))
+	byKey := make(map[string]*v2.Resource, len(resources))
+	for _, r := range resources {
+		key := "emitted:" + r.GetId().GetResourceType() + ":" + r.GetId().GetResource()
+		if _, ok := byKey[key]; ok {
+			continue
 		}
+		byKey[key] = r
+		keys = append(keys, key)
 	}
 
-	bag, page, err := parsePageToken(bagToken, resourceID)
+	emittedBy, err := session.GetManyJSON[string](ctx, store, keys)
 	if err != nil {
-		return nil, "", nil, err
-	}
-	return bag, page, seen, nil
-}
-
-func marshalSeenPageToken(bag *pagination.Bag, seen map[string]struct{}) (string, error) {
-	bagToken, err := bag.Marshal()
-	if err != nil {
-		return "", err
-	}
-	if bagToken == "" {
-		return "", nil
+		return nil, fmt.Errorf("baton-sentinel-one: failed to read emitted resources from the session store: %w", err)
 	}
 
-	ids := make([]string, 0, len(seen))
-	for id := range seen {
-		ids = append(ids, id)
+	var rv []*v2.Resource
+	added := make(map[string]string)
+	for _, key := range keys {
+		firstToken, ok := emittedBy[key]
+		if ok && firstToken != pageToken {
+			continue
+		}
+		if !ok {
+			added[key] = pageToken
+		}
+		rv = append(rv, byKey[key])
 	}
-	sort.Strings(ids)
 
-	out, err := json.Marshal(seenPageToken{Bag: bagToken, Seen: ids})
-	if err != nil {
-		return "", fmt.Errorf("baton-sentinel-one: failed to marshal page token: %w", err)
+	if err := session.SetManyJSON(ctx, store, added); err != nil {
+		return nil, fmt.Errorf("baton-sentinel-one: failed to save emitted resources to the session store: %w", err)
 	}
-	return string(out), nil
+	return rv, nil
 }
 
 func splitFullName(name string) (string, string) {
