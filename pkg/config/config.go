@@ -33,10 +33,8 @@ var (
 	UseRBACField = field.BoolField(
 		"use-rbac",
 		field.WithDisplayName("Use RBAC role assignments"),
-		field.WithDescription("Sync role assignments as scope-binding resources (role on account/site) instead of role-level grants, "+
-			"so you can review, request and remove access by role and by account or site in C1. "+
-			"Roles held at the tenant level are not synced. "+
-			"When enabled, the legacy 'account/site/tenant scope' role entitlements are no longer synced and their grant history ends."),
+		field.WithDescription("Sync the role each user holds on each account or site, and request or remove it for console users. "+
+			"Replaces the account, site and tenant scope role entitlements, and their grant history ends. Roles held at the tenant level are not synced."),
 		field.WithDefaultValue(false),
 		field.WithSuggestedValue(true),
 	)

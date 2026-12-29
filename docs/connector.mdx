@@ -57,14 +57,14 @@ When the setting is on, keep in mind:
 
 ### Requesting and removing role assignments
 
-With the setting on, C1 can grant and revoke role assignments for console users, including roles on an account or site that nobody holds yet. These rules apply:
+With the setting on, C1 can grant and revoke role assignments for console users, including roles on an account or site that nobody holds yet. C1 follows these rules:
 
-- A user holds one role per account or site. Requesting a different role on the same account or site replaces the user's current role there.
-- A request can't change whether a user works at the account level or the site level. For example, a user whose roles are on accounts can't be given a role on a site.
-- Removing a user's last role moves the user to SentinelOne's built-in **Viewer** role on the same account or site, so they keep read-only access there. C1 shows the Viewer role assignment after the next sync. The user's earlier role isn't restored, even if a C1 request replaced it.
+- C1 assigns one role per account or site to each user. Requesting a different role on the same account or site replaces the user's current role there.
+- C1 doesn't change whether a user works at the account level or the site level. For example, a request for a role on a site fails if the user's roles are on accounts.
+- When you remove a user's last role, C1 moves the user to SentinelOne's built-in **Viewer** role on the same account or site, so they keep that access there. C1 shows the Viewer role assignment after the next sync. The user's earlier role isn't restored, even if a C1 request replaced it.
 - If a user's last role is a custom role with fewer permissions than Viewer, **removing it increases their access**.
-- The Viewer role can't be removed when it is the user's last role. To remove all of a user's access, delete the user.
-- The API token must belong to an Admin at the highest account or site the connector manages. SentinelOne rejects changes outside the token's scope.
+- C1 doesn't remove the Viewer role when it is the user's last role. To remove all of a user's access, delete the user.
+- The API token needs permission to view and edit users and to view roles.
 - Avoid requesting several roles for the same user at the same time. Each change rewrites the user's role list, so simultaneous changes can overwrite each other.
 
 To turn on role assignments for a connector that has already synced, follow these steps in order:
