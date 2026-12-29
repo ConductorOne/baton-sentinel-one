@@ -57,13 +57,13 @@ When the setting is on, keep in mind:
 
 To turn on role assignments for a connector that has already synced, follow these steps in order:
 
-1. On the connector's **Capabilities & configuration** page, enable the **Role Assignment** resource type and make sure **Account** is enabled too. Role assignments are found through accounts.
-2. Turn on the setting. For a cloud-hosted connector, edit the connector's settings, select **Use RBAC role assignments**, and save. For a self-hosted connector, set `BATON_USE_RBAC: "true"` and restart the connector.
+1. On the connector's **Capabilities & configuration** page, enable the **Role Assignment** resource type and make sure **Account** and **Site** are enabled too. Role assignments are found through accounts and sites.
+2. Turn on the setting. For a cloud-hosted connector, edit the connector's settings, select **Use RBAC role assignments**, and save. For a self-hosted connector, set `BATON_USE_RBAC: "true"` and restart the connector. If you also set `BATON_SYNC_RESOURCE_TYPES`, add `role_assignment`, `account` and `site` to it first; otherwise the sync fails.
 
 The change applies on the next sync.
 
 <Warning>
-Don't skip the first step. C1 doesn't add new resource types to a connector that has already synced. If you turn on the setting without both resource types enabled, the sync either fails with an error (cloud-hosted) or removes all SentinelOne role access from C1 (self-hosted).
+Don't skip the first step. C1 doesn't add new resource types to a connector that has already synced. If you turn on the setting without all three resource types enabled, the sync either fails with an error (cloud-hosted) or removes SentinelOne role access from C1 (self-hosted).
 </Warning>
 
 ## Gather SentinelOne credentials 
@@ -227,7 +227,7 @@ stringData:
 
   # Optional: sync roles held on each account and site as role assignments.
   # Uncomment to switch to the role assignment model; the legacy role grants and their history end.
-  # If this connector has already synced, enable the Role Assignment resource type in C1 first.
+  # If this connector has already synced, enable the Role Assignment, Account and Site resource types in C1 first.
   # BATON_USE_RBAC: "true"
 ```
 

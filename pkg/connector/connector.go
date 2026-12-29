@@ -150,13 +150,13 @@ func accountCreationSchema() *v2.ConnectorAccountCreationSchema {
 // Validates that the user has access to all relevant resources.
 // It's not defined which role is needed to fetch all resources so we need to check that user has access to all of them.
 func (s *SentinelOne) Validate(ctx context.Context) (annotations.Annotations, error) {
-	// With use-rbac on, role grants stop syncing. Without role_assignment, or the accounts the assignments are
-	// listed under, nothing replaces them, so fail the sync instead of letting it remove all role access.
+	// With use-rbac on, role grants stop syncing. Without role_assignment, or the accounts and sites the
+	// assignments are listed under, access goes missing, so fail the sync instead of letting it remove that access.
 	if s.useRBAC && len(s.missingRBACTypes) > 0 {
 		return nil, status.Errorf(codes.InvalidArgument,
 			"baton-sentinel-one: \"Use RBAC role assignments\" is on but these required resource types aren't selected: %s. "+
-				"This sync would remove all role access; "+
-				"select them in the connector's resource types, or turn \"Use RBAC role assignments\" off",
+				"This sync would remove role access. "+
+				"Select them in the connector's resource types and, if it is set, in --sync-resource-types (BATON_SYNC_RESOURCE_TYPES), or turn \"Use RBAC role assignments\" off",
 			strings.Join(s.missingRBACTypes, ", "))
 	}
 
@@ -209,7 +209,7 @@ func missingRBACTypes(opts *cli.ConnectorOpts) []string {
 		return nil
 	}
 	var missing []string
-	for _, rt := range []*v2.ResourceType{resourceTypeAccount, resourceTypeRoleAssignment} {
+	for _, rt := range []*v2.ResourceType{resourceTypeAccount, resourceTypeSite, resourceTypeRoleAssignment} {
 		if !opts.WillSyncResourceType(rt.Id) {
 			missing = append(missing, rt.DisplayName)
 		}
