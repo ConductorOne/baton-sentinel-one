@@ -243,6 +243,23 @@ func (c *Client) GetPredefinedRoles(ctx context.Context, params ParamsMap) ([]Ro
 	return res.Data, "", nil
 }
 
+// FindPredefinedRole returns the SentinelOne-provided role with that exact name, or nil if there is none.
+// GET /rbac/roles?name=...&predefinedRole=true; the token's user needs a role that can view roles.
+func (c *Client) FindPredefinedRole(ctx context.Context, name string) (*Role, error) {
+	roles, _, err := c.GetPredefinedRoles(ctx, ParamsMap{"name": name, "predefinedRole": "true", "limit": "1000"})
+	if err != nil {
+		return nil, err
+	}
+
+	// Check locally too, so a custom role with the same name is never returned.
+	for i := range roles {
+		if roles[i].PredefinedRole && roles[i].Name == name && roles[i].ID != "" {
+			return &roles[i], nil
+		}
+	}
+	return nil, nil
+}
+
 func createParams(params ParamsMap) url.Values {
 	urlParams := url.Values{}
 

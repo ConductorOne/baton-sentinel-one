@@ -44,6 +44,8 @@ type Role struct {
 	RoleID   string `json:"roleId,omitempty"`
 	ID       string `json:"id"`
 	Name     string `json:"name"`
+	// PredefinedRole is set only by the roles endpoint, on roles that SentinelOne provides.
+	PredefinedRole bool `json:"predefinedRole,omitempty"`
 }
 
 // ScopeRoleAssignment is the {id, roleId} pair sent when writing a user's scopeRoles.

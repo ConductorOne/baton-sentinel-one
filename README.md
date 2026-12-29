@@ -71,7 +71,7 @@ Provisioning reads the user with `GET /users/{id}` and writes the full `scopeRol
 
 - One role per account or site: granting a role replaces the user's existing role on that scope.
 - A grant cannot change the user's level; a site-level role on an account-level user (or the reverse) fails.
-- Revoking a user's last role fails; delete the user instead.
+- Revoking a user's last role moves the user to SentinelOne's predefined Viewer role on the same scope. Revoking Viewer as the last role fails; delete the user instead.
 - The API token must be an Admin at the highest scope it manages.
 - Concurrent grants for the same user can overwrite each other, because the update is a read-modify-write.
 

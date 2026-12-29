@@ -16,6 +16,10 @@ import (
 	"github.com/conductorone/baton-sentinel-one/pkg/sentinelone"
 )
 
+// fallbackRoleName is the read-only role a user moves to when their last role is revoked.
+// SentinelOne provides it in every console, and it can't be edited or deleted.
+const fallbackRoleName = "Viewer"
+
 // roleGrantTarget holds the validated WHO/WHAT/WHERE of a role Grant or Revoke.
 type roleGrantTarget struct {
 	userID    string
@@ -159,8 +163,27 @@ func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGran
 	return false, nil
 }
 
+// fallbackRole returns the role that replaces the user's last role. It refuses when that last role is
+// already the fallback, because there is nothing lower to move the user to.
+func fallbackRole(ctx context.Context, client *sentinelone.Client, t *roleGrantTarget) (*sentinelone.Role, error) {
+	role, err := client.FindPredefinedRole(ctx, fallbackRoleName)
+	if err != nil {
+		return nil, fmt.Errorf("baton-sentinel-one: failed to find the %s role to replace the last role of user %s: %w", fallbackRoleName, t.userID, err)
+	}
+	if role == nil {
+		return nil, uhttp.WrapErrors(codes.FailedPrecondition,
+			fmt.Sprintf("baton-sentinel-one: role %s is the last role of user %s and the predefined %s role to replace it was not found", t.roleID, t.userID, fallbackRoleName))
+	}
+	if role.ID == t.roleID {
+		return nil, uhttp.WrapErrors(codes.FailedPrecondition,
+			fmt.Sprintf("baton-sentinel-one: %s is the last role of user %s and can't be revoked; delete the user instead", fallbackRoleName, t.userID))
+	}
+	return role, nil
+}
+
 // revokeScopeRole removes the role on the scope from the user's scopeRoles through a read-modify-write.
 // It returns true when the user did not hold the role, in which case nothing is written.
+// Revoking the user's last role moves them to the Viewer role on the same scope instead of leaving them without one.
 func revokeScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGrantTarget) (bool, error) {
 	// A 404 is returned as an error: it is not confirmed to mean the user is gone (Phase 0 Q9).
 	user, err := client.GetUser(ctx, t.userID)
@@ -177,10 +200,14 @@ func revokeScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGra
 	}
 
 	scopeRoles := removeScopeRole(user.ScopeRoles, t.scopeID, t.roleID)
-	// UNVERIFIED (Phase 0 Q5): a user without any role is not confirmed to be allowed.
 	if len(scopeRoles) == 0 {
-		return false, uhttp.WrapErrors(codes.FailedPrecondition,
-			fmt.Sprintf("baton-sentinel-one: role %s is the last role of user %s; delete the account instead", t.roleID, t.userID))
+		// SentinelOne isn't confirmed to accept a user without roles, and refusing would leave a replaced role
+		// in place forever: Grant overwrites the previous role on the scope, so the new one can be the only one.
+		fallback, err := fallbackRole(ctx, client, t)
+		if err != nil {
+			return false, err
+		}
+		scopeRoles = []sentinelone.ScopeRoleAssignment{{ID: t.scopeID, RoleID: fallback.ID}}
 	}
 
 	// UNVERIFIED (Phase 0 Q3): PUT is assumed to replace scopeRoles, so omitting the entry removes it.

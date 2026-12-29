@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 
@@ -27,6 +28,7 @@ const (
 	testSiteID    = "2001"
 	testRoleID    = "10"
 	testOtherRole = "11"
+	testViewerID  = "99"
 )
 
 // provisioningServer serves GET and PUT /users/{id} and records every request.
@@ -34,9 +36,12 @@ type provisioningServer struct {
 	mu        sync.Mutex
 	getStatus int
 	user      map[string]any
-	gets      int
-	puts      []string
-	other     []string
+	// roles is served by GET /rbac/roles; nil makes that request fail.
+	roles       []map[string]any
+	roleQueries []string
+	gets        int
+	puts        []string
+	other       []string
 }
 
 func newProvisioningServer(t *testing.T, user map[string]any) (*provisioningServer, *httptest.Server) {
@@ -47,6 +52,15 @@ func newProvisioningServer(t *testing.T, user map[string]any) (*provisioningServ
 		defer ps.mu.Unlock()
 
 		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/web/api/v2.1/rbac/roles" {
+			ps.roleQueries = append(ps.roleQueries, r.URL.Query().Get("name")+"/"+r.URL.Query().Get("predefinedRole"))
+			if ps.roles == nil {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": ps.roles})
+			return
+		}
 		if r.URL.Path != "/web/api/v2.1/users/"+testUserID {
 			ps.other = append(ps.other, r.Method+" "+r.URL.Path)
 			http.NotFound(w, r)
@@ -95,6 +109,10 @@ func scopeRoleJSON(scopeID, roleID string) map[string]any {
 // scopeRoleWithoutID is an entry that carries only a role name.
 func scopeRoleWithoutID(scopeID string) map[string]any {
 	return map[string]any{"id": scopeID, "roleName": "Viewer", "accountName": "Acc One"}
+}
+
+func roleJSON(id, name string, predefined bool) map[string]any {
+	return map[string]any{"id": id, "name": name, "predefinedRole": predefined}
 }
 
 func newTestRoleAssignmentBuilder(t *testing.T, url string) *roleAssignmentResourceType {
@@ -421,6 +439,8 @@ func TestRoleAssignmentRevoke(t *testing.T) {
 		name          string
 		user          map[string]any
 		getStatus     int
+		roles         []map[string]any
+		wantLookup    bool
 		wantCode      codes.Code
 		wantAnnotated bool
 		wantPuts      []string
@@ -436,9 +456,33 @@ func TestRoleAssignmentRevoke(t *testing.T) {
 			wantAnnotated: true,
 		},
 		{
-			name:     "last role",
-			user:     testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, testRoleID)),
-			wantCode: codes.FailedPrecondition,
+			name: "last role moves the user to the predefined Viewer role on the same scope",
+			user: testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, testRoleID)),
+			roles: []map[string]any{
+				roleJSON("97", "Viewer", false), roleJSON("98", "Viewer Plus", true), roleJSON(testViewerID, "Viewer", true),
+			},
+			wantLookup: true,
+			wantPuts:   []string{`{"data":{"scope":"account","scopeRoles":[{"id":"1001","roleId":"99"}]}}`},
+		},
+		{
+			name:       "last role is Viewer",
+			user:       testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, testRoleID)),
+			roles:      []map[string]any{roleJSON(testRoleID, "Viewer", true)},
+			wantLookup: true,
+			wantCode:   codes.FailedPrecondition,
+		},
+		{
+			name:       "last role and no predefined Viewer role",
+			user:       testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, testRoleID)),
+			roles:      []map[string]any{roleJSON("97", "Viewer", false)},
+			wantLookup: true,
+			wantCode:   codes.FailedPrecondition,
+		},
+		{
+			name:       "last role and the role lookup fails",
+			user:       testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, testRoleID)),
+			wantLookup: true,
+			wantCode:   codes.PermissionDenied,
 		},
 		{
 			name:     "refuses when another entry has no role ID",
@@ -474,6 +518,7 @@ func TestRoleAssignmentRevoke(t *testing.T) {
 			if tt.getStatus != 0 {
 				ps.getStatus = tt.getStatus
 			}
+			ps.roles = tt.roles
 			b := newTestRoleAssignmentBuilder(t, srv.URL)
 			ent := bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID))
 
@@ -483,6 +528,13 @@ func TestRoleAssignmentRevoke(t *testing.T) {
 				t.Errorf("unexpected requests: %v", other)
 			}
 			assertPuts(t, puts, tt.wantPuts...)
+			var wantQueries []string
+			if tt.wantLookup {
+				wantQueries = []string{"Viewer/true"}
+			}
+			if !slices.Equal(ps.roleQueries, wantQueries) {
+				t.Errorf("role lookups = %v, want %v", ps.roleQueries, wantQueries)
+			}
 
 			if tt.wantCode != codes.OK {
 				if status.Code(err) != tt.wantCode {
@@ -501,6 +553,34 @@ func TestRoleAssignmentRevoke(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A grant that replaces the user's only role must stay revocable.
+func TestRoleAssignmentRevokeAfterReplacingOnlyRole(t *testing.T) {
+	ctx := context.Background()
+	ps, srv := newProvisioningServer(t, testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, testOtherRole)))
+	ps.roles = []map[string]any{roleJSON(testViewerID, "Viewer", true)}
+	b := newTestRoleAssignmentBuilder(t, srv.URL)
+	ent := bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID))
+
+	if _, _, err := b.Grant(ctx, userPrincipal(testUserID), ent); err != nil {
+		t.Fatalf("grant: %v", err)
+	}
+	ps.mu.Lock()
+	ps.user = testUser(scopeTypeAccount, scopeRoleJSON(testAccountID, testRoleID))
+	ps.mu.Unlock()
+
+	annos, err := b.Revoke(ctx, &v2.Grant{Entitlement: ent, Principal: userPrincipal(testUserID)})
+	if err != nil {
+		t.Fatalf("revoke: %v", err)
+	}
+	if hasAnnotation(annos, &v2.GrantAlreadyRevoked{}) {
+		t.Error("a revoke that changed the role must not report GrantAlreadyRevoked")
+	}
+	_, puts, _ := ps.requests()
+	assertPuts(t, puts,
+		`{"data":{"scope":"account","scopeRoles":[{"id":"1001","roleId":"10"}]}}`,
+		`{"data":{"scope":"account","scopeRoles":[{"id":"1001","roleId":"99"}]}}`)
 }
 
 func TestRoleAssignmentRevokeTwice(t *testing.T) {
