@@ -224,6 +224,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The user's roles were changed in the meantime. The connector retries with the user's current roles."
           }
         }
       },

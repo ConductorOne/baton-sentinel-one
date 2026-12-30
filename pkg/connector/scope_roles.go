@@ -27,7 +27,7 @@ func parseScopedEntitlementSlug(slug string) (string, string, error) {
 }
 
 // scopeRoleType returns whether a scopeRoles entry targets an account or a site, or "" when unknown.
-// UNVERIFIED (Phase 0 Q4): siteName on the entry, then the user's scope, are assumed to discriminate the type.
+// UNVERIFIED: siteName on the entry, then the user's scope, are assumed to discriminate the type.
 func scopeRoleType(entry sentinelone.Role, userScope string) string {
 	if entry.SiteName != "" {
 		return scopeTypeSite

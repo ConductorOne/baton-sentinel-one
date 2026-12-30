@@ -634,7 +634,7 @@ func TestRoleAssignmentUpdateFails(t *testing.T) {
 		http.StatusBadRequest:         codes.InvalidArgument,
 		http.StatusForbidden:          codes.PermissionDenied,
 		http.StatusNotFound:           codes.NotFound,
-		http.StatusConflict:           codes.AlreadyExists,
+		http.StatusConflict:           codes.Unavailable,
 		http.StatusServiceUnavailable: codes.Unavailable,
 	}
 
@@ -725,6 +725,44 @@ func TestRoleAssignmentRevokeAfterReplacingOnlyRole(t *testing.T) {
 	assertPuts(t, puts,
 		`{"data":{"scope":"account","scopeRoles":[{"id":"1001","roleId":"10"}]}}`,
 		`{"data":{"scope":"account","scopeRoles":[{"id":"1001","roleId":"99"}]}}`)
+}
+
+// A user without roles is an incomplete response: acting on it could erase roles or hide a role still held.
+func TestRoleAssignmentRefusesUserWithoutRoles(t *testing.T) {
+	ctx := context.Background()
+	missing := testUser(scopeTypeAccount)
+	delete(missing, "scopeRoles")
+
+	for _, userType := range userTypes {
+		for name, user := range map[string]map[string]any{
+			"missing list":       missing,
+			"empty account list": testUser(scopeTypeAccount),
+			"empty site list":    testUser(scopeTypeSite),
+		} {
+			t.Run(userType.Id+"/"+name, func(t *testing.T) {
+				ps, srv := newProvisioningServer(t, userType, user)
+				b := newTestRoleAssignmentBuilder(t, srv.URL)
+				principal := principalOf(userType, testUserID)
+				ent := bindingEntitlement(t, syncedBinding(t, testRoleID, scopeTypeAccount, testAccountID))
+
+				grants, annos, err := b.Grant(ctx, principal, ent)
+				if status.Code(err) != codes.FailedPrecondition || len(grants) != 0 || len(annos) != 0 {
+					t.Fatalf("grant = %v, %v, %v; want only a FailedPrecondition error", grants, annos, err)
+				}
+				assertOnePrefix(t, err)
+
+				annos, err = b.Revoke(ctx, &v2.Grant{Entitlement: ent, Principal: principal})
+				if status.Code(err) != codes.FailedPrecondition || len(annos) != 0 {
+					t.Fatalf("revoke = %v, %v; want only a FailedPrecondition error", annos, err)
+				}
+				assertOnePrefix(t, err)
+
+				if _, puts, _ := ps.requests(); len(puts) != 0 {
+					t.Errorf("unexpected PUTs %v", puts)
+				}
+			})
+		}
+	}
 }
 
 func TestRoleAssignmentRevokeTwice(t *testing.T) {

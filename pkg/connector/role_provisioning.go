@@ -44,7 +44,22 @@ type userRoles struct {
 	scopeRoles []sentinelone.Role
 }
 
+// getUserRoles returns the user's current roles. It fails when an account- or site-level user has none:
+// the response is then taken as incomplete, because a Grant based on it would erase the user's other roles
+// and a Revoke would report a role as already revoked while the user still holds it.
 func getUserRoles(ctx context.Context, client *sentinelone.Client, t *roleGrantTarget) (*userRoles, error) {
+	user, err := fetchUserRoles(ctx, client, t)
+	if err != nil {
+		return nil, err
+	}
+	if len(user.scopeRoles) == 0 && (user.scope == scopeTypeAccount || user.scope == scopeTypeSite) {
+		return nil, uhttp.WrapErrors(codes.FailedPrecondition,
+			fmt.Sprintf("baton-sentinel-one: SentinelOne returned %s with %s scope but no roles, so their roles can't be changed safely", t.userLabel(), user.scope))
+	}
+	return user, nil
+}
+
+func fetchUserRoles(ctx context.Context, client *sentinelone.Client, t *roleGrantTarget) (*userRoles, error) {
 	if t.userType == resourceTypeServiceUser.Id {
 		su, err := client.GetServiceUser(ctx, t.userID)
 		if err != nil {
@@ -165,7 +180,7 @@ func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGran
 		return nil, false, err
 	}
 
-	// UNVERIFIED (Phase 0 Q4/R2): a scopeRoles entry's "id" is assumed to be the account or site ID.
+	// UNVERIFIED: a scopeRoles entry's "id" is assumed to be the account or site ID.
 	if hasScopeRole(user.scopeRoles, t.scopeID, t.roleID) {
 		return nil, true, nil
 	}
@@ -174,14 +189,14 @@ func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGran
 		return nil, false, grant.NewErrGrantCancelled(reason)
 	}
 
-	// UNVERIFIED (Phase 0 Q4): mixing account- and site-level roles on one user is not confirmed, so it is refused.
+	// UNVERIFIED: mixing account- and site-level roles on one user is not confirmed, so it is refused.
 	if user.scope != t.scopeType {
 		return nil, false, grant.NewErrGrantCancelled(fmt.Sprintf("%s has %s scope and cannot be granted a role at %s level", t.userLabel(), user.scope, t.scopeType))
 	}
 
-	// UNVERIFIED (Phase 0 Q8): users with source sso or scim may be managed by the IdP; no guard until confirmed.
+	// UNVERIFIED: users with source sso or scim may be managed by the IdP; no guard until confirmed.
 
-	// UNVERIFIED (Phase 0 Q4): one role per scope is assumed, so upsertScopeRole replaces any other role on it.
+	// UNVERIFIED: one role per scope is assumed, so upsertScopeRole replaces any other role on it.
 	var replacedRoleIDs []string
 	for _, e := range rolesOnScope(user.scopeRoles, t.scopeID) {
 		replacedRoleIDs = append(replacedRoleIDs, e.RoleID)
@@ -226,8 +241,10 @@ func fallbackRole(ctx context.Context, client *sentinelone.Client, t *roleGrantT
 // revokeScopeRole removes the role on the scope from the user's scopeRoles through a read-modify-write.
 // It returns true when the user did not hold the role, in which case nothing is written.
 // Revoking the user's last role moves them to the Viewer role on the same scope instead of leaving them without one.
+// This is intended even when the last role is a custom role with fewer permissions than Viewer, where it increases
+// the user's access; the README and docs/connector.mdx warn about it.
 func revokeScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGrantTarget) (bool, error) {
-	// A 404 is returned as an error: it is not confirmed to mean the user is gone (Phase 0 Q9).
+	// A 404 is returned as an error: it is not confirmed to mean the user is gone.
 	user, err := getUserRoles(ctx, client, t)
 	if err != nil {
 		return false, err
@@ -252,7 +269,7 @@ func revokeScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGra
 		scopeRoles = []sentinelone.ScopeRoleAssignment{{ID: t.scopeID, RoleID: fallback.ID}}
 	}
 
-	// UNVERIFIED (Phase 0 Q3): PUT is assumed to replace scopeRoles, so omitting the entry removes it.
+	// UNVERIFIED: PUT is assumed to replace scopeRoles, so omitting the entry removes it.
 	if err := updateUserRoles(ctx, client, t, user.scope, scopeRoles); err != nil {
 		return false, fmt.Errorf("failed to revoke role %s on %s %s from %s: %w",
 			t.roleID, t.scopeType, t.scopeID, t.userLabel(), err)

@@ -71,9 +71,11 @@ When it grants or revokes a role, for users and service users alike, the connect
 
 - It assigns one role per account or site: granting a role replaces the user's existing role on that scope and reports the replaced grant to C1. The role assignments of a scope share an exclusion group, limited to the first 50 because the SDK fails a sync with larger groups.
 - It doesn't change the user's level: granting a site-level role on an account-level user (or the reverse) fails, and so does any grant to a tenant-level user.
-- When it revokes a user's last role, it moves the user to SentinelOne's predefined Viewer role on the same scope. Revoking Viewer as the last role fails; delete the user instead.
+- When it revokes a user's last role, it moves the user to SentinelOne's predefined Viewer role on the same scope, so the user keeps read access there. The revoke is reported as successful, and the Viewer assignment appears in C1 after the next sync. **If the last role was a custom role with fewer permissions than Viewer, this increases the user's access.** To remove all access, delete the user instead.
+- Revoking Viewer as the last role fails, and so does revoking the last role when the predefined Viewer role can't be found.
+- If SentinelOne returns an account- or site-level user without any roles, grants and revokes for that user fail instead of risking their other roles.
 - The API token needs permission to view and edit users and service users, and to view roles.
-- Concurrent grants for the same user can overwrite each other.
+- Concurrent role changes for the same user, from C1 or the SentinelOne console, can overwrite each other. When SentinelOne reports a conflict (HTTP 409), the connector retries with the user's current roles, but not every overlap is reported.
 
 The flag defaults to `false` on the command line and for existing connectors. C1 pre-fills it as enabled for new connectors.
 

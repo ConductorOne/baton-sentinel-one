@@ -8,6 +8,8 @@ import (
 	"net/url"
 
 	"github.com/conductorone/baton-sdk/pkg/uhttp"
+	"github.com/grpc-ecosystem/go-grpc-middleware/logging/zap/ctxzap"
+	"go.uber.org/zap"
 	"google.golang.org/grpc/codes"
 )
 
@@ -245,7 +247,7 @@ func (c *Client) GetPredefinedRoles(ctx context.Context, params ParamsMap, opts 
 
 // FindPredefinedRole returns the SentinelOne-provided role with that exact name, or nil if there is none.
 // GET /rbac/roles?name=...&predefinedRole=true; the token's user needs a role that can view roles.
-// The GET cache is bypassed, because it also keeps errors returned in an HTTP 200 body.
+// The GET cache is bypassed, so an outdated or empty answer is never reused.
 func (c *Client) FindPredefinedRole(ctx context.Context, name string) (*Role, error) {
 	roles, _, err := c.GetPredefinedRoles(ctx, ParamsMap{"name": name, "predefinedRole": "true", "limit": "1000"}, uhttp.WithNoCache())
 	if err != nil {
@@ -366,8 +368,20 @@ func (c *Client) send(
 	}
 
 	if err := handleJSONErrors(res); err != nil {
+		if method == http.MethodGet {
+			clearCachedError(ctx)
+		}
 		return err
 	}
 
 	return nil
+}
+
+// clearCachedError drops the GET cache after an error returned in an HTTP 200 body.
+// uhttp caches every 200 for an hour, so the SDK's retries, which have no limit during a sync,
+// would keep reading the same error after the API recovered. uhttp can't drop a single entry.
+func clearCachedError(ctx context.Context) {
+	if err := uhttp.ClearCaches(ctx); err != nil {
+		ctxzap.Extract(ctx).Debug("baton-sentinel-one: failed to clear the HTTP cache after an API error", zap.Error(err))
+	}
 }

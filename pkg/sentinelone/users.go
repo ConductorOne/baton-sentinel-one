@@ -9,6 +9,7 @@ import (
 
 	"github.com/conductorone/baton-sdk/pkg/uhttp"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // userURL returns the URL of a single console user: {baseUrl}/users/{userID}.
@@ -129,6 +130,15 @@ func (c *Client) CreateUser(ctx context.Context, user CreateUserRequest) (*User,
 	return &res.Data, nil
 }
 
+// retryableConflict turns a 409 on a role update, meaning the user's roles changed in the meantime,
+// into Unavailable, so the SDK retries with the user's current roles.
+func retryableConflict(err error) error {
+	if status.Code(err) != codes.AlreadyExists {
+		return err
+	}
+	return uhttp.WrapErrors(codes.Unavailable, "the user's roles changed during the update", err)
+}
+
 // UpdateUserScopeRoles replaces the user's whole scopeRoles list. scope is the user's current scope, which the API requires.
 // PUT /users/{id}; the token's user needs the Admin role at the scopes being changed.
 func (c *Client) UpdateUserScopeRoles(ctx context.Context, userID, scope string, scopeRoles []ScopeRoleAssignment) error {
@@ -139,7 +149,7 @@ func (c *Client) UpdateUserScopeRoles(ctx context.Context, userID, scope string,
 
 	var res ErrorResponse
 	body := dataEnvelope[UpdateUserRequest]{Data: UpdateUserRequest{Scope: scope, ScopeRoles: scopeRoles}}
-	return c.doWrite(ctx, http.MethodPut, rawURL, body, &res)
+	return retryableConflict(c.doWrite(ctx, http.MethodPut, rawURL, body, &res))
 }
 
 // UpdateServiceUserScopeRoles replaces the service user's whole scopeRoles list.
@@ -152,7 +162,7 @@ func (c *Client) UpdateServiceUserScopeRoles(ctx context.Context, userID, scope 
 
 	var res ErrorResponse
 	body := dataEnvelope[UpdateUserRequest]{Data: UpdateUserRequest{Scope: scope, ScopeRoles: scopeRoles}}
-	return c.doWrite(ctx, http.MethodPut, rawURL, body, &res)
+	return retryableConflict(c.doWrite(ctx, http.MethodPut, rawURL, body, &res))
 }
 
 // DeleteUser deletes a console user.

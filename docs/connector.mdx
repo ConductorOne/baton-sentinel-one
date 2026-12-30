@@ -72,12 +72,25 @@ With the setting on, C1 can grant and revoke role assignments for users and serv
 
 - C1 assigns one role per account or site to each user. Requesting a different role on the same account or site replaces the user's current role there. Role assignments on the same account or site are mutually exclusive in C1, for up to 50 roles in use on each.
 - C1 doesn't change whether a user works at the account level or the site level. For example, a request for a role on a site fails if the user's roles are on accounts. Users with a tenant-level role can't be given role assignments.
-- When you remove a user's last role, C1 moves the user to SentinelOne's built-in **Viewer** role on the same account or site, so they keep that access there. C1 shows the Viewer role assignment after the next sync. The user's earlier role isn't restored, even if a C1 request replaced it.
-- If a user's last role is a custom role with fewer permissions than Viewer, **removing it increases their access**.
-- C1 doesn't remove the Viewer role when it is the user's last role. To remove all of a user's access, delete the user. Delete service users in the SentinelOne management console.
+- When you remove a user's last role, C1 moves the user to SentinelOne's built-in **Viewer** role. See [Removing the last role](#removing-the-last-role).
 - Removing or replacing a service user's role can **break the integrations that use its API token**. If the connector's own API token belongs to a service user, changing that service user's role can stop C1 from working with SentinelOne.
 - The API token needs permission to view and edit users and service users, and to view roles.
-- Avoid requesting several roles for the same user at the same time. Simultaneous changes can overwrite each other.
+- Avoid changing several roles for the same user at the same time, in C1 or in the SentinelOne management console. Simultaneous changes can overwrite each other. C1 retries when SentinelOne reports a conflict, but SentinelOne might not report every one.
+
+#### Removing the last role
+
+C1 doesn't leave a SentinelOne user or service user without a role. When you remove the last role a user holds, including through an access review:
+
+- C1 replaces it with SentinelOne's built-in **Viewer** role on the same account or site, so the user keeps read access there.
+- The removal is reported as successful. C1 shows the new Viewer role assignment after the next sync.
+- The user's earlier role isn't restored, even if a C1 request replaced it.
+- If Viewer is itself the user's last role, the removal fails.
+
+<Warning>
+Removing a last role can **increase** a user's access. If that role is a custom role with fewer permissions than Viewer, the user gains the additional permissions that Viewer has on that account or site.
+
+To remove all of a user's access, delete the user instead of removing their last role. Delete service users in the SentinelOne management console.
+</Warning>
 
 ## Gather SentinelOne credentials 
 

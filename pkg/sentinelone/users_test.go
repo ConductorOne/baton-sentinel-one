@@ -269,7 +269,8 @@ func TestWriteErrorCodes(t *testing.T) {
 		{"200 with errors", http.StatusOK, `{"errors":[{"code":4000010,"detail":"invalid role","title":"Validation Error"}]}`, codes.InvalidArgument},
 		{"400", http.StatusBadRequest, `{"errors":[{"code":4000010,"detail":"bad","title":"Validation Error"}]}`, codes.InvalidArgument},
 		{"404", http.StatusNotFound, `{"errors":[{"code":4040010,"detail":"not found","title":"Not Found"}]}`, codes.NotFound},
-		{"409", http.StatusConflict, `{"errors":[{"code":4090010,"detail":"exists","title":"Conflict"}]}`, codes.AlreadyExists},
+		{"409", http.StatusConflict, `{"errors":[{"code":4090010,"detail":"exists","title":"Conflict"}]}`, codes.Unavailable},
+		{"409 in a 200 body", http.StatusOK, `{"errors":[{"code":4090010,"detail":"roles changed","title":"Conflict"}]}`, codes.Unavailable},
 		{"429", http.StatusTooManyRequests, `{"errors":[{"code":4290010,"detail":"slow down","title":"Too Many Requests"}]}`, codes.Unavailable},
 	}
 	for _, tt := range tests {
