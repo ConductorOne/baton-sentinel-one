@@ -309,10 +309,11 @@ func (u *userResourceType) CreateAccount(
 		ScopeRoles: []sentinelone.ScopeRoleAssignment{{ID: in.scopeID, RoleID: in.roleID}},
 	})
 	if err != nil {
-		if status.Code(err) == codes.AlreadyExists {
+		// The API doesn't document the status for a duplicate email, so check for one on a 400 as well as a 409.
+		if code := status.Code(err); code == codes.AlreadyExists || code == codes.InvalidArgument {
 			existing, lookupErr := u.client.FindUserByEmail(ctx, in.email)
 			if lookupErr != nil {
-				return nil, nil, nil, fmt.Errorf("failed to look up user after conflict: %w", lookupErr)
+				return nil, nil, nil, fmt.Errorf("failed to look up user after rejected create: %w", lookupErr)
 			}
 			if existing != nil {
 				return u.alreadyExists(existing, in)

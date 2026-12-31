@@ -111,6 +111,52 @@ func TestCreateAccountEmptyCreateResponse(t *testing.T) {
 	}
 }
 
+// A user created between the lookup and the POST is returned as existing, whether the API answers 409 or 400.
+func TestCreateAccountDuplicateAfterLookup(t *testing.T) {
+	for _, code := range []int{http.StatusConflict, http.StatusBadRequest} {
+		t.Run(http.StatusText(code), func(t *testing.T) {
+			f, client := newTestServer(t)
+			f.users["1"] = &sentinelone.User{ID: "1", Email: "new@example.com", Scope: resourceTypeAccount.Id}
+			f.emailLookupMisses = 1
+			f.duplicateStatus = code
+
+			resp, _, _, err := userBuilder(client).CreateAccount(context.Background(), accountInfo(t, validAccountFields()), nil)
+			if err != nil {
+				t.Fatalf("create: %v", err)
+			}
+			existing, ok := resp.(*v2.CreateAccountResponse_AlreadyExistsResult)
+			if !ok {
+				t.Fatalf("got %T, want already-exists result", resp)
+			}
+			if got := existing.GetResource().GetId().GetResource(); got != "1" {
+				t.Fatalf("resource = %q, want 1", got)
+			}
+			if len(f.posts) != 1 {
+				t.Fatalf("posts = %d, want 1", len(f.posts))
+			}
+		})
+	}
+}
+
+// A 400 that isn't about a duplicate email keeps the API's error.
+func TestCreateAccountBadRequestWithoutDuplicate(t *testing.T) {
+	f, client := newTestServer(t)
+	f.emailLookupMisses = 2
+	f.createStatus = http.StatusBadRequest
+	f.createBody = `{"errors":[{"code":4000010,"detail":"invalid role","title":"Bad Request"}]}`
+
+	_, _, _, err := userBuilder(client).CreateAccount(context.Background(), accountInfo(t, validAccountFields()), nil)
+	if got := status.Code(err); got != codes.InvalidArgument {
+		t.Fatalf("code = %v, want InvalidArgument (%v)", got, err)
+	}
+	if !strings.Contains(err.Error(), "invalid role") {
+		t.Fatalf("error lost the API's message: %v", err)
+	}
+	if f.emailLookupMisses != 0 {
+		t.Fatal("no lookup was made after the 400")
+	}
+}
+
 func TestCreateAccountConflictLookupError(t *testing.T) {
 	f, client := newTestServer(t)
 	f.users["1"] = &sentinelone.User{ID: "1", Email: "new@example.com", Scope: resourceTypeAccount.Id}

@@ -25,13 +25,15 @@ type testServer struct {
 	posts        []sentinelone.CreateUserRequest
 	deletes      []string
 	nextID       string
-	// emailLookupMisses makes that many email lookups return no users, to reach the 409 path.
+	// emailLookupMisses makes that many email lookups return no users, to reach the duplicate check after POST /users.
 	emailLookupMisses int
 	// emailLookupErrors makes that many email lookups, after the misses, fail with a 500.
 	emailLookupErrors int
 	// createStatus and createBody, when createStatus is set, replace the response of a successful POST /users.
 	createStatus int
 	createBody   string
+	// duplicateStatus replaces the 409 returned for an email that is already in use.
+	duplicateStatus int
 }
 
 func newTestServer(t *testing.T) (*testServer, *sentinelone.Client) {
@@ -97,7 +99,11 @@ func (f *testServer) serve(w http.ResponseWriter, r *http.Request) {
 		f.posts = append(f.posts, body.Data)
 		for _, u := range f.users {
 			if strings.EqualFold(u.Email, body.Data.Email) {
-				writeAPIError(w, http.StatusConflict, 4090010, "email already exists")
+				code := http.StatusConflict
+				if f.duplicateStatus != 0 {
+					code = f.duplicateStatus
+				}
+				writeAPIError(w, code, code*10000+10, "email already exists")
 				return
 			}
 		}

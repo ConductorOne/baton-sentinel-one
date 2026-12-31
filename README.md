@@ -113,7 +113,7 @@ Flags:
       --log-format string               The output format for logs: json, console ($BATON_LOG_FORMAT) (default "json")
       --log-level string                The log level: debug, info, warn, error ($BATON_LOG_LEVEL) (default "info")
       --management-console-url string   Your management console url. ($BATON_MANAGEMENT_CONSOLE_URL)
-      --use-rbac                        Sync role assignments as scope-binding resources (role on account/site) instead of role-level grants. ($BATON_USE_RBAC)
+      --use-rbac bool                   Sync the role each user holds on each account or site, and request or remove it. Replaces the account, site and tenant scope role entitlements, and their grant history ends. Roles held at the tenant level are not synced. ($BATON_USE_RBAC)
   -v, --version                         version for baton-sentinel-one
 
 Use "baton-sentinel-one [command] --help" for more information about a command.

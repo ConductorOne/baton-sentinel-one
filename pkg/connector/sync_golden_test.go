@@ -403,7 +403,8 @@ func TestSyncGolden(t *testing.T) {
 }
 
 // TestInFlightToken replays every mid-stream page token from the golden transcript as a single call,
-// proving a sync interrupted on an older build resumes with the same output.
+// proving a page token gives the same output when a sync resumes from it. The golden file is recorded
+// by this build, so this doesn't cover tokens from older builds.
 func TestInFlightToken(t *testing.T) {
 	golden := loadGolden(t)
 	h := newGoldenHarness(t)
