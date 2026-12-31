@@ -335,3 +335,27 @@ func TestExclusionGroupStaysWithinSDKLimit(t *testing.T) {
 		t.Errorf("got %d bindings with %d in the exclusion group, want %d and %d", bindings, grouped, roles, maxExclusionGroupSize)
 	}
 }
+
+func TestScopeName(t *testing.T) {
+	account := &v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: "100"}
+	site := &v2.ResourceId{ResourceType: resourceTypeSite.Id, Resource: "200"}
+	tests := []struct {
+		name  string
+		entry sentinelone.Role
+		scope *v2.ResourceId
+		want  string
+	}{
+		{"account name", sentinelone.Role{AccountName: "Acc", Name: "Other"}, account, "Acc"},
+		{"site name", sentinelone.Role{AccountName: "Acc", SiteName: "HQ", Name: "Other"}, site, "HQ"},
+		{"site without siteName uses name", sentinelone.Role{AccountName: "Acc", Name: "HQ"}, site, "HQ"},
+		{"account without accountName uses name", sentinelone.Role{Name: "Acc"}, account, "Acc"},
+		{"site never uses the account name", sentinelone.Role{AccountName: "Acc"}, site, "200"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := scopeName(tt.entry, tt.scope); got != tt.want {
+				t.Errorf("scopeName = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

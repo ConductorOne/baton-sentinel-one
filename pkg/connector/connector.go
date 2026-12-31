@@ -132,7 +132,7 @@ func accountCreationSchema() *v2.ConnectorAccountCreationSchema {
 	return &v2.ConnectorAccountCreationSchema{
 		FieldMap: map[string]*v2.ConnectorAccountCreationSchema_Field{
 			accountFieldEmail: accountCreationStringField(
-				"Email", "The email address of the user. SentinelOne sends the invitation to this address.", "user@example.com", 1),
+				"Email", "The email address of the user. If your console sends invitations, they go to this address.", "user@example.com", 1),
 			accountFieldFullName: accountCreationStringField(
 				"Full name", "The full name of the user.", "Jane Doe", 2),
 			accountFieldScopeType: accountCreationStringField(

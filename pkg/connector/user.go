@@ -3,6 +3,7 @@ package connector
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -77,8 +78,8 @@ func userResource(user *sentinelone.User, parentResourceID *v2.ResourceId) (*v2.
 	return ret, nil
 }
 
-// List emits account-scoped users under each account they belong to, and every other user
-// (tenant- and site-scoped) once at the top level, so no user is dropped or repeated per account.
+// List emits account-scoped users under each account they belong to, and every other user once at the top level:
+// tenant- and site-scoped users, and account-scoped users with no account in GET /accounts, which would be dropped otherwise.
 func (u *userResourceType) List(ctx context.Context, parentId *v2.ResourceId, opts rs.SyncOpAttrs) ([]*v2.Resource, *rs.SyncOpResults, error) {
 	bag, page, err := parsePageToken(opts.PageToken.Token, &v2.ResourceId{ResourceType: resourceTypeUser.Id})
 	if err != nil {
@@ -100,9 +101,14 @@ func (u *userResourceType) List(ctx context.Context, parentId *v2.ResourceId, op
 		return nil, nil, err
 	}
 
+	accounts, err := accountsForTopLevel(ctx, u.client, parentId)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	var rv []*v2.Resource
 	for _, user := range users {
-		if !belongsToListParent(user.Scope, parentId) {
+		if !belongsToListParent(user.Scope, user.ScopeRoles, parentId, accounts) {
 			continue
 		}
 		userCopy := user
@@ -116,13 +122,43 @@ func (u *userResourceType) List(ctx context.Context, parentId *v2.ResourceId, op
 	return rv, &rs.SyncOpResults{NextPageToken: pageToken}, nil
 }
 
-// belongsToListParent reports whether a principal with this scope is listed under the given parent:
-// account-scoped principals under their accounts, all others at the top level.
-func belongsToListParent(scope string, parentID *v2.ResourceId) bool {
-	if parentID == nil {
-		return scope != resourceTypeAccount.Id
+// accountsForTopLevel returns the IDs of the accounts the API lists, which only the top-level List needs.
+func accountsForTopLevel(ctx context.Context, client *sentinelone.Client, parentID *v2.ResourceId) (map[string]bool, error) {
+	if parentID != nil {
+		return nil, nil
 	}
-	return scope == resourceTypeAccount.Id
+	ids := make(map[string]bool)
+	page := ""
+	for {
+		// Same request as the account List, so the pages come from the GET cache.
+		accounts, next, err := client.GetAccounts(ctx, sentinelone.ParamsMap{cursor: page})
+		if err != nil {
+			return nil, err
+		}
+		for _, account := range accounts {
+			ids[account.ID] = true
+		}
+		if next == "" {
+			return ids, nil
+		}
+		if next == page {
+			return nil, uhttp.WrapErrors(codes.Internal, "baton-sentinel-one: list accounts: API returned the same cursor twice")
+		}
+		page = next
+	}
+}
+
+// belongsToListParent reports whether a principal is listed under the given parent: account-scoped principals under
+// their accounts, all others at the top level. An account-scoped principal goes to the top level only when none of its
+// accounts is listed. Emitting it in both places would make its parent depend on which page the SDK saves last.
+func belongsToListParent(scope string, scopeRoles []sentinelone.Role, parentID *v2.ResourceId, accounts map[string]bool) bool {
+	if parentID != nil {
+		return scope == resourceTypeAccount.Id
+	}
+	if scope != resourceTypeAccount.Id {
+		return true
+	}
+	return !slices.ContainsFunc(scopeRoles, func(r sentinelone.Role) bool { return accounts[r.ID] })
 }
 
 func (u *userResourceType) Entitlements(_ context.Context, _ *v2.Resource, _ rs.SyncOpAttrs) ([]*v2.Entitlement, *rs.SyncOpResults, error) {
@@ -247,7 +283,7 @@ func (u *userResourceType) alreadyExists(user *sentinelone.User, in *newAccountI
 }
 
 // CreateAccount creates a console user holding one role on one account or site.
-// SentinelOne sends the new user an invitation email to set up their login.
+// SentinelOne sends the new user an invitation email only if the console has Onboarding enabled and SMTP configured.
 func (u *userResourceType) CreateAccount(
 	ctx context.Context,
 	accountInfo *v2.AccountInfo,

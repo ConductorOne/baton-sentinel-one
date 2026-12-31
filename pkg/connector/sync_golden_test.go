@@ -68,16 +68,15 @@ var (
 		{ID: "r-viewer", Name: "Viewer"},
 	}
 	scopeAdmin  = fixtureRole{RoleID: "r-admin", RoleName: "Admin"}
-	scopeViewer = fixtureRole{RoleID: "r-viewer", RoleName: "Viewer"}
 	scopeCustom = fixtureRole{RoleID: "r-custom", RoleName: "Custom SOC"}
 
 	fixtureUsers = []fixtureUser{
-		{ID: "u1", FullName: "Ada Lovelace", Email: "ada@example.com", Scope: "account", accountID: "a1", ScopeRoles: []fixtureRole{scopeAdmin}},
+		{ID: "u1", FullName: "Ada Lovelace", Email: "ada@example.com", Scope: "account", accountID: "a1", ScopeRoles: []fixtureRole{{ID: "a1", RoleID: "r-admin", RoleName: "Admin"}}},
 		{ID: "u2", FullName: "Grace Hopper", Email: "grace@example.com", Scope: "site", accountID: "a1", siteID: "s1", ScopeRoles: []fixtureRole{scopeCustom}},
 		{ID: "u3", FullName: "Linus", Email: "linus@example.com", Scope: "tenant", ScopeRoles: []fixtureRole{scopeAdmin, scopeCustom}},
 	}
 	fixtureServiceUsers = []fixtureUser{
-		{ID: "su1", Name: "CI Bot", Scope: "account", accountID: "a2", ScopeRoles: []fixtureRole{scopeViewer}},
+		{ID: "su1", Name: "CI Bot", Scope: "account", accountID: "a2", ScopeRoles: []fixtureRole{{ID: "a2", RoleID: "r-viewer", RoleName: "Viewer"}}},
 		{ID: "su2", Name: "SIEM Export", Scope: "site", accountID: "a1", siteID: "s2", ScopeRoles: []fixtureRole{scopeCustom, scopeAdmin}},
 	}
 )

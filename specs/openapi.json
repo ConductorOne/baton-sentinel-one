@@ -118,7 +118,7 @@
       "post": {
         "operationId": "createUser",
         "summary": "Create a console user",
-        "x-unverified": "The data wrapper, the scope + scopeRoles fields, the invite-email behaviour and the response body are not confirmed. The duplicate-email error code is assumed to be HTTP 409.",
+        "x-unverified": "The data wrapper, the scope + scopeRoles fields, and the response body are not confirmed. The duplicate-email error code is assumed to be HTTP 409.",
         "requestBody": {
           "required": true,
           "content": {
@@ -449,7 +449,7 @@
           "roleId": { "type": "string" },
           "roleName": { "type": "string" },
           "accountName": { "type": "string" },
-          "siteName": { "type": "string", "description": "UNVERIFIED: assumed present only on site-level entries." }
+          "siteName": { "type": "string", "description": "UNVERIFIED: not in the public API spec, assumed present only on site-level entries. The connector falls back to name." }
         }
       },
       "ScopeRoleAssignment": {

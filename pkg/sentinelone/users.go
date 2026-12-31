@@ -112,7 +112,7 @@ func (c *Client) FindUserByEmail(ctx context.Context, email string) (*User, erro
 	}
 }
 
-// CreateUser creates a console user; SentinelOne emails them an invitation.
+// CreateUser creates a console user. SentinelOne emails them an invitation only if Onboarding and SMTP are set up.
 // POST /users; the token's user needs the Admin role at the new user's scope or above.
 // The response may carry no user, in which case the returned user has an empty ID.
 func (c *Client) CreateUser(ctx context.Context, user CreateUserRequest) (*User, error) {

@@ -38,7 +38,7 @@ type Site struct {
 // In a scopeRoles entry, ID is the account or site ID the role is held on.
 type Role struct {
 	AccountName string `json:"accountName,omitempty"`
-	// SiteName is expected only on site-level scopeRoles entries.
+	// SiteName is expected only on site-level scopeRoles entries. The public API spec doesn't document it.
 	SiteName string `json:"siteName,omitempty"`
 	RoleName string `json:"roleName,omitempty"`
 	RoleID   string `json:"roleId,omitempty"`

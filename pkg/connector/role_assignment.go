@@ -119,11 +119,15 @@ func rolesOnScope(scopeRoles []sentinelone.Role, scopeID string) []sentinelone.R
 	return rv
 }
 
-// scopeName reads the scope's name from a scopeRoles entry (accountName or siteName), falling back to its ID.
+// scopeName reads the scope's name from a scopeRoles entry, falling back to its ID.
+// The public API spec documents name and accountName, but not siteName.
 func scopeName(entry sentinelone.Role, scope *v2.ResourceId) string {
 	name := entry.AccountName
 	if scope.ResourceType == resourceTypeSite.Id {
 		name = entry.SiteName
+	}
+	if name == "" {
+		name = entry.Name
 	}
 	if name == "" {
 		return scope.Resource

@@ -180,7 +180,7 @@ func grantScopeRole(ctx context.Context, client *sentinelone.Client, t *roleGran
 		return nil, false, err
 	}
 
-	// UNVERIFIED: a scopeRoles entry's "id" is assumed to be the account or site ID.
+	// A scopeRoles entry's id is the ID of the account or site the role is held on.
 	if hasScopeRole(user.scopeRoles, t.scopeID, t.roleID) {
 		return nil, true, nil
 	}

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -17,6 +18,8 @@ type testServer struct {
 	mu           sync.Mutex
 	users        map[string]*sentinelone.User
 	serviceUsers []sentinelone.ServiceUser
+	// accounts are the account IDs GET /accounts returns, one per page.
+	accounts []string
 	// userAccounts maps a user or service user ID to the account IDs matched by the accountIds filter.
 	userAccounts map[string][]string
 	posts        []sentinelone.CreateUserRequest
@@ -128,6 +131,21 @@ func (f *testServer) serve(w http.ResponseWriter, r *http.Request) {
 		default:
 			w.WriteHeader(http.StatusMethodNotAllowed)
 		}
+
+	case path == "accounts":
+		i, _ := strconv.Atoi(q.Get("cursor"))
+		if i >= len(f.accounts) {
+			writeJSON(w, http.StatusOK, map[string]interface{}{"data": []any{}, "pagination": empty})
+			return
+		}
+		next := ""
+		if i+1 < len(f.accounts) {
+			next = strconv.Itoa(i + 1)
+		}
+		writeJSON(w, http.StatusOK, map[string]interface{}{
+			"data":       []sentinelone.Account{{ID: f.accounts[i]}},
+			"pagination": map[string]interface{}{"nextCursor": next},
+		})
 
 	case path == "service-users":
 		var out []sentinelone.ServiceUser

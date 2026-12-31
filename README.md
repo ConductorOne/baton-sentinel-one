@@ -51,7 +51,7 @@ baton resources
 
 It also supports account provisioning:
 
-- Create console users (SentinelOne sends an invitation email). Each new user needs an email, a full name, a scope type (`account` or `site`), the account or site ID, and the ID of the user's first role on it.
+- Create console users. SentinelOne emails them an invitation only if Onboarding is enabled in the management console and SMTP is configured at the Global scope, so check both first: the connector sets no password. Each new user needs an email, a full name, a scope type (`account` or `site`), the account or site ID, and the ID of the user's first role on it.
 - Delete console users
 
 To provision, the API token must belong to a user with the Admin role at the highest scope you want to manage.

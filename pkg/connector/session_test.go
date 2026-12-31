@@ -107,7 +107,6 @@ func TestListEmitsEachResourceOnce(t *testing.T) {
 		parent  *v2.ResourceId
 		want    []string
 	}{
-		{"legacy roles", false, resourceTypeRole.Id, nil, []string{"1002", "r1", "r2"}},
 		{"rbac roles", true, resourceTypeRole.Id, nil, []string{"r1", "r2", "r3"}},
 		{"role assignments", true, resourceTypeRoleAssignment.Id, &v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: "1002"}, []string{"r1-1002", "r3-1002"}},
 	}
@@ -165,6 +164,33 @@ func TestFirstEmissionsAcceptsEmptyID(t *testing.T) {
 	got, err := firstEmissions(t.Context(), newTestSessionStore(), "", []*v2.Resource{r, r})
 	if err != nil || len(got) != 1 {
 		t.Errorf("got %d resources, err %v; want 1", len(got), err)
+	}
+}
+
+// The default sync must not depend on the session store.
+func TestLegacyRoleListWithoutSessionStore(t *testing.T) {
+	ctx := t.Context()
+	srv := newRBACFixtureServer(t)
+	for _, s := range newTestSyncers(t, ctx, srv.URL, false) {
+		if s.ResourceType(ctx).Id != resourceTypeRole.Id {
+			continue
+		}
+		var got []string
+		token := ""
+		for range 100 {
+			page, results, err := s.List(ctx, nil, rs.SyncOpAttrs{Session: &session.NoOpSessionStore{}, PageToken: pagination.Token{Token: token}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got = append(got, emittedIDs(page)...)
+			if token = results.NextPageToken; token == "" {
+				break
+			}
+		}
+		slices.Sort(got)
+		if want := []string{"1002", "r1", "r2"}; !slices.Equal(slices.Compact(got), want) {
+			t.Errorf("emitted %v, want %v", got, want)
+		}
 	}
 }
 

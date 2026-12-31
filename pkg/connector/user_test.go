@@ -3,6 +3,7 @@ package connector
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"slices"
 	"strings"
@@ -252,10 +253,21 @@ func listUserIDs(t *testing.T, ub *userResourceType, parent *v2.ResourceId) []st
 
 func TestUserListParents(t *testing.T) {
 	f, client := newTestServer(t)
-	f.users["1"] = &sentinelone.User{ID: "1", Scope: resourceTypeAccount.Id}
-	f.users["2"] = &sentinelone.User{ID: "2", Scope: resourceTypeAccount.Id}
-	f.users["3"] = &sentinelone.User{ID: "3", Scope: resourceTypeSite.Id}
+	f.accounts = []string{"100", "200"}
+	roles := func(scopeIDs ...string) []sentinelone.Role {
+		var rv []sentinelone.Role
+		for _, id := range scopeIDs {
+			rv = append(rv, sentinelone.Role{ID: id, RoleID: "9"})
+		}
+		return rv
+	}
+	f.users["1"] = &sentinelone.User{ID: "1", Scope: resourceTypeAccount.Id, ScopeRoles: roles("100", "200")}
+	f.users["2"] = &sentinelone.User{ID: "2", Scope: resourceTypeAccount.Id, ScopeRoles: roles("999", "200")}
+	f.users["3"] = &sentinelone.User{ID: "3", Scope: resourceTypeSite.Id, ScopeRoles: roles("500")}
 	f.users["4"] = &sentinelone.User{ID: "4", Scope: "tenant"}
+	// Account 999 isn't in GET /accounts, so without the top level user 5 would be dropped.
+	f.users["5"] = &sentinelone.User{ID: "5", Scope: resourceTypeAccount.Id, ScopeRoles: roles("999")}
+	f.users["6"] = &sentinelone.User{ID: "6", Scope: resourceTypeAccount.Id}
 	f.userAccounts = map[string][]string{"1": {"100", "200"}, "2": {"200"}, "3": {"100"}, "4": {"100", "200"}}
 	ub := userBuilder(client)
 
@@ -268,18 +280,40 @@ func TestUserListParents(t *testing.T) {
 	if got := listUserIDs(t, ub, acct("200")); !reflect.DeepEqual(got, []string{"1", "2"}) {
 		t.Errorf("account 200 users = %v", got)
 	}
-	if got := listUserIDs(t, ub, nil); !reflect.DeepEqual(got, []string{"3", "4"}) {
+	if got := listUserIDs(t, ub, nil); !reflect.DeepEqual(got, []string{"3", "4", "5", "6"}) {
 		t.Errorf("top-level users = %v", got)
+	}
+}
+
+// Without the account list, a dropped user can't be told apart, so the sync must fail instead of skipping it.
+func TestTopLevelListFailsWithoutAccounts(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/accounts") {
+			writeAPIError(w, http.StatusForbidden, 4030010, "forbidden")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"data": []any{}})
+	}))
+	t.Cleanup(srv.Close)
+	client := sentinelone.NewClient(srv.Client(), srv.URL+"/", "test-token")
+
+	if _, _, err := userBuilder(client).List(t.Context(), nil, rs.SyncOpAttrs{}); status.Code(err) != codes.PermissionDenied {
+		t.Errorf("users error = %v, want PermissionDenied", err)
+	}
+	if _, _, err := serviceUserBuilder(client).List(t.Context(), nil, rs.SyncOpAttrs{}); status.Code(err) != codes.PermissionDenied {
+		t.Errorf("service users error = %v, want PermissionDenied", err)
 	}
 }
 
 func TestServiceUserListParents(t *testing.T) {
 	f, client := newTestServer(t)
 	f.serviceUsers = []sentinelone.ServiceUser{
-		{ID: "1", Scope: resourceTypeAccount.Id},
+		{ID: "1", Scope: resourceTypeAccount.Id, ScopeRoles: []sentinelone.Role{{ID: "100", RoleID: "9"}}},
 		{ID: "2", Scope: resourceTypeSite.Id},
 		{ID: "3", Scope: "tenant"},
+		{ID: "4", Scope: resourceTypeAccount.Id, ScopeRoles: []sentinelone.Role{{ID: "999", RoleID: "9"}}},
 	}
+	f.accounts = []string{"100"}
 	f.userAccounts = map[string][]string{"1": {"100"}, "2": {"100"}, "3": {"100"}}
 	sb := serviceUserBuilder(client)
 
@@ -297,7 +331,7 @@ func TestServiceUserListParents(t *testing.T) {
 	if got := list(&v2.ResourceId{ResourceType: resourceTypeAccount.Id, Resource: "100"}); !reflect.DeepEqual(got, []string{"1"}) {
 		t.Errorf("account 100 service users = %v", got)
 	}
-	if got := list(nil); !reflect.DeepEqual(got, []string{"2", "3"}) {
+	if got := list(nil); !reflect.DeepEqual(got, []string{"2", "3", "4"}) {
 		t.Errorf("top-level service users = %v", got)
 	}
 }

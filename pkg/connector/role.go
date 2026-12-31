@@ -169,10 +169,14 @@ func (r *roleResourceType) List(ctx context.Context, parentId *v2.ResourceId, op
 		roles = append(roles, rr)
 	}
 
-	// Roles come from several sources and every holder repeats them, so emit each role ID once.
-	rv, err := firstEmissions(ctx, opts.Session, opts.PageToken.Token, roles)
-	if err != nil {
-		return nil, nil, err
+	// Roles come from several sources and every holder repeats them. Legacy mode leaves repeats to the SDK, which stores
+	// each ID once, so its sync doesn't depend on the session store. RBAC mode emits each role ID once.
+	rv := roles
+	if r.useRBAC {
+		rv, err = firstEmissions(ctx, opts.Session, opts.PageToken.Token, roles)
+		if err != nil {
+			return nil, nil, err
+		}
 	}
 
 	pageToken, err := bag.Marshal()
