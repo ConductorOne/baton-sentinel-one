@@ -1,18 +1,100 @@
 ---
 title: Set up a SentinelOne connector
 og:title: Set up a SentinelOne connector - C1 docs
-og:description: "C1 provides identity governance for SentinelOne. Integrate your SentinelOne instance with C1 for unified visibility and governance over user access."
-description: "C1 provides identity governance for SentinelOne. Integrate your SentinelOne instance with C1 for unified visibility and governance over user access."
+og:description: "C1 provides identity governance and just-in-time provisioning for SentinelOne. Integrate your SentinelOne instance with C1 to run user access reviews (UARs), enable just-in-time access requests, and automatically provision and deprovision access."
+description: "C1 provides identity governance and just-in-time provisioning for SentinelOne. Integrate your SentinelOne instance with C1 to run user access reviews (UARs), enable just-in-time access requests, and automatically provision and deprovision access."
 sidebarTitle: SentinelOne
 ---
 
 ## Capabilities
 
-| Resource     | Sync | Provision |
+| Resource | Sync | Provision |
 | :--- | :--- | :--- |
-| Accounts     | <Icon icon="square-check" iconType="solid"  color="#c937ae"/>   |           |       
-| Roles     | <Icon icon="square-check" iconType="solid"  color="#c937ae"/>    |  |
-| Sites     | <Icon icon="square-check" iconType="solid"  color="#c937ae"/>    |   |
+| Accounts | <Icon icon="square-check" iconType="solid" color="#c937ae"/> | |
+| Users | <Icon icon="square-check" iconType="solid" color="#c937ae"/> | <Icon icon="square-check" iconType="solid" color="#c937ae"/> |
+| Service users | <Icon icon="square-check" iconType="solid" color="#c937ae"/> | |
+| Roles | <Icon icon="square-check" iconType="solid" color="#c937ae"/> | |
+| Sites | <Icon icon="square-check" iconType="solid" color="#c937ae"/> | |
+| Role assignments | <Icon icon="square-check" iconType="solid" color="#c937ae"/> | <Icon icon="square-check" iconType="solid" color="#c937ae"/> |
+
+**Additional functionality:**
+The SentinelOne connector supports [automatic account provisioning](/product/admin/account-provisioning) and deprovisioning of console users.
+
+**Notes:**
+- In this table, **Accounts** are SentinelOne accounts (the containers that hold sites). People who sign in to the SentinelOne console are listed as **Users**.
+- Users who only have access at the account level appear under each SentinelOne account they belong to. Users with site-level or global access appear once, without a parent account. So do users whose accounts SentinelOne doesn't return to the connector.
+- The connector can't disable SentinelOne users.
+- Role assignments can be provisioned for users and service users, and only when the **Use RBAC role assignments** setting is on. The connector can't create or delete service users.
+
+### Account provisioning
+
+<Warning>
+Before you turn on account provisioning, confirm that your SentinelOne management console has **Onboarding** enabled and that SMTP is configured in **Settings** > **SMTP** for the Global scope. SentinelOne emails new users an invitation to set up their sign-in only when both are in place. C1 doesn't set a password, so without the invitation a new user might not be able to sign in, even though C1 reports the account as created.
+</Warning>
+
+Every new user needs a first role, so the account creation form asks for:
+
+- **Email**: the user's email address. If a user with this email already exists, C1 links to that user instead of creating a new one. The existing user keeps their current access: the scope and role below are not added to them. To change an existing user's roles, request role assignments in C1 if the **Use RBAC role assignments** setting is on. Otherwise, update them in the SentinelOne management console.
+- **Full name**: the user's full name.
+- **Scope type**: `account` or `site`, depending on where the first role applies.
+- **Account or site ID**: the ID of the SentinelOne account or site.
+- **Role ID**: the ID of the role the user holds there.
+
+You can find account, site, and role IDs in the SentinelOne management console, or on the matching resources in C1 after a sync.
+
+When C1 deprovisions a user, the user is deleted from SentinelOne.
+
+## Understanding role assignments in SentinelOne
+
+In SentinelOne, a user holds a role on the tenant, on a specific account, or on a specific site. For example, a user can be an Admin on one account and a Viewer on a single site.
+
+The connector can show this access in two ways, controlled by the **Use RBAC role assignments** setting:
+
+- **Setting off (default for existing and self-hosted connectors):** each role has the entitlements *account scope*, *site scope* and *tenant scope*. They show which level a user holds the role at, but not which account or site.
+- **Setting on (pre-selected for new cloud-hosted connectors):** the connector syncs a **role assignment** for each role held on a specific account or site, such as "Admin on account Acme". Each role assignment has one entitlement, with the same name as the role assignment, that lists who holds that role there. C1 uses role assignments to let you review access by role and by account or site, and the app's access model becomes **hybrid**.
+
+When the setting is on, keep in mind:
+
+- The *account scope*, *site scope* and *tenant scope* role entitlements are no longer synced. Access reviews and history based on them end, and role assignments take their place.
+- Only role assignments that at least one user or service user holds are synced.
+- Roles held at the tenant level are not synced.
+
+To turn on role assignments for a connector that has already synced, follow these steps in order:
+
+1. On the connector's **Capabilities & configuration** page, enable the **Role Assignment** resource type and make sure **Account** and **Site** are enabled too. Role assignments are found through accounts and sites.
+2. Turn on the setting. For a cloud-hosted connector, edit the connector's settings, select **Use RBAC role assignments**, and save. For a self-hosted connector, set `BATON_USE_RBAC: "true"` and restart the connector. If you also set `BATON_SYNC_RESOURCE_TYPES`, add `role_assignment`, `account` and `site` to it first; otherwise the sync fails.
+
+The change applies on the next sync.
+
+<Warning>
+Don't skip the first step. C1 doesn't add new resource types to a connector that has already synced. If you turn on the setting without all three resource types enabled, the sync either fails with an error (cloud-hosted) or removes SentinelOne role access from C1 (self-hosted).
+</Warning>
+
+### Requesting and removing role assignments
+
+With the setting on, C1 can grant and revoke role assignments for users and service users, including roles on an account or site that nobody holds yet. C1 follows these rules for both:
+
+- C1 assigns one role per account or site to each user. Requesting a different role on the same account or site replaces the user's current role there. Role assignments on the same account or site are mutually exclusive in C1, for up to 50 roles in use on each.
+- C1 doesn't change whether a user works at the account level or the site level. For example, a request for a role on a site fails if the user's roles are on accounts. Users with a tenant-level role can't be given role assignments.
+- When you remove a user's last role, C1 moves the user to SentinelOne's built-in **Viewer** role. See [Removing the last role](#removing-the-last-role).
+- Removing or replacing a service user's role can **break the integrations that use its API token**. If the connector's own API token belongs to a service user, changing that service user's role can stop C1 from working with SentinelOne.
+- The API token needs permission to view and edit users and service users, and to view roles.
+- Avoid changing several roles for the same user at the same time, in C1 or in the SentinelOne management console. Simultaneous changes can overwrite each other. C1 retries when SentinelOne reports a conflict, but SentinelOne might not report every one.
+
+#### Removing the last role
+
+C1 doesn't leave a SentinelOne user or service user without a role. When you remove the last role a user holds, including through an access review:
+
+- C1 replaces it with SentinelOne's built-in **Viewer** role on the same account or site, so the user keeps read access there.
+- The removal is reported as successful. C1 shows the new Viewer role assignment after the next sync.
+- The user's earlier role isn't restored, even if a C1 request replaced it.
+- If Viewer is itself the user's last role, the removal fails.
+
+<Warning>
+Removing a last role can **increase** a user's access. If that role is a custom role with fewer permissions than Viewer, the user gains the additional permissions that Viewer has on that account or site.
+
+To remove all of a user's access, delete the user instead of removing their last role. Delete service users in the SentinelOne management console.
+</Warning>
 
 ## Gather SentinelOne credentials 
 
@@ -21,6 +103,11 @@ Configuring the connector requires you to pass in credentials generated in Senti
 <Warning>
 A user with access to the SentinelOne management console must perform this task.
 </Warning>
+
+The API token has the same role and access level as the SentinelOne user who creates it.
+
+- **Sync only:** the user needs a role that can view users, service users, accounts, sites, and roles at every level you want to see in C1.
+- **Account and role assignment provisioning:** the user needs the **Admin** role at the highest level you want C1 to manage. For example, a token created by a site Admin can't create or delete account-level users.
 
 ### Generate a SentinelOne API token
 
@@ -85,6 +172,9 @@ In the **SentinelOne base URL** field, enter the base URL of your SentinelOne in
 </Step>
 <Step>
 Paste the API token into the **API token** field.
+</Step>
+<Step>
+**Optional.** Select **Use RBAC role assignments** to sync roles held on each account and site as role assignments. This option is pre-selected for new connectors. See [Understanding role assignments in SentinelOne](#understanding-role-assignments-in-sentinelone).
 </Step>
 <Step>
 Click **Save**.
@@ -161,6 +251,14 @@ stringData:
   # SentinelOne credentials
   BATON_API_TOKEN: <SentinelOne API token>
   BATON_MANAGEMENT_CONSOLE_URL: <Base URL of your SentinelOne instance in the form https://acmeco.sentinelone.net>
+
+  # Optional: include if you want C1 to provision access using this connector
+  BATON_PROVISIONING: "true"
+
+  # Optional: sync roles held on each account and site as role assignments.
+  # Uncomment to switch to the role assignment model; the legacy role grants and their history end.
+  # If this connector has already synced, enable the Role Assignment, Account and Site resource types in C1 first.
+  # BATON_USE_RBAC: "true"
 ```
 
 Run `--help` to see all available configuration flags and environment variables.

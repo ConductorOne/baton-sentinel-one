@@ -1,12 +1,15 @@
 package sentinelone
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/http"
 	"net/url"
 
 	"github.com/conductorone/baton-sdk/pkg/uhttp"
+	"github.com/grpc-ecosystem/go-grpc-middleware/logging/zap/ctxzap"
+	"go.uber.org/zap"
 	"google.golang.org/grpc/codes"
 )
 
@@ -37,6 +40,15 @@ type ErrorResponse struct {
 
 func (e *ErrorResponse) apiErrors() []Error {
 	return e.Errors
+}
+
+// Message implements uhttp.ErrorResponse so non-2xx bodies surface the API error detail.
+func (e *ErrorResponse) Message() string {
+	if len(e.Errors) == 0 {
+		return ""
+	}
+	first := e.Errors[0]
+	return fmt.Sprintf("code=%d title=%s detail=%s", first.Code, first.Title, first.Detail)
 }
 
 type apiErrorChecker interface {
@@ -77,22 +89,7 @@ func grpcCodeFromSentinelOneError(code int) codes.Code {
 	//   - XSOAR community (4010010 example): https://live.paloaltonetworks.com/t5/cortex-xsoar-discussions/problems-with-sentinelone-v2-integration-401/td-p/515694
 	//   - vradchenko PowerShell module (4000040 example): https://github.com/vradchenko/PowerShell-SentinelOne/blob/main/SentinelOne.ps1#L852
 	// Known codes: 4010010 = Authentication Failed, 4030010 = Insufficient permissions.
-	switch code / 10000 {
-	case 401:
-		return codes.Unauthenticated
-	case 403:
-		return codes.PermissionDenied
-	case 404:
-		return codes.NotFound
-	case 429:
-		return codes.DeadlineExceeded
-	case 500:
-		return codes.Internal
-	case 503:
-		return codes.Unavailable
-	default:
-		return codes.Unknown
-	}
+	return uhttp.GrpcCodeFromHTTPStatus(code / 10000)
 }
 
 type Response[T any] struct {
@@ -107,6 +104,12 @@ const (
 	accountsEndpoint     = "accounts"
 	sitesEndpoint        = "sites"
 	rolesEndpoint        = "rbac/roles"
+)
+
+const (
+	limitParam = "limit"
+	// defaultPageSize is half the API maximum of 1000, because user rows carry all their scopeRoles and can be large.
+	defaultPageSize = "500"
 )
 
 func NewClient(httpClient *http.Client, baseUrl, token string) *Client {
@@ -130,7 +133,7 @@ func (c *Client) GetUsers(ctx context.Context, params ParamsMap) ([]User, string
 	}
 
 	var res Response[User]
-	if err := c.doRequest(ctx, rawURL, &res, queryParams); err != nil {
+	if err := c.doRequest(ctx, http.MethodGet, rawURL, nil, &res, queryParams); err != nil {
 		return nil, "", err
 	}
 
@@ -154,7 +157,7 @@ func (c *Client) GetServiceUsers(ctx context.Context, params ParamsMap) ([]Servi
 	}
 
 	var res Response[ServiceUser]
-	if err := c.doRequest(ctx, rawURL, &res, queryParams); err != nil {
+	if err := c.doRequest(ctx, http.MethodGet, rawURL, nil, &res, queryParams); err != nil {
 		return nil, "", err
 	}
 
@@ -178,7 +181,7 @@ func (c *Client) GetAccounts(ctx context.Context, params ParamsMap) ([]Account, 
 	}
 
 	var res Response[Account]
-	if err := c.doRequest(ctx, rawURL, &res, queryParams); err != nil {
+	if err := c.doRequest(ctx, http.MethodGet, rawURL, nil, &res, queryParams); err != nil {
 		return nil, "", err
 	}
 
@@ -207,7 +210,7 @@ func (c *Client) GetSites(ctx context.Context, params ParamsMap) ([]Site, string
 	if err != nil {
 		return nil, "", fmt.Errorf("baton-sentinel-one: get sites: failed to build URL: %w", err)
 	}
-	if err := c.doRequest(ctx, rawURL, &res, queryParams); err != nil {
+	if err := c.doRequest(ctx, http.MethodGet, rawURL, nil, &res, queryParams); err != nil {
 		return nil, "", err
 	}
 
@@ -219,7 +222,7 @@ func (c *Client) GetSites(ctx context.Context, params ParamsMap) ([]Site, string
 }
 
 // GetPredefinedRoles returns a list of all predefined roles.
-func (c *Client) GetPredefinedRoles(ctx context.Context, params ParamsMap) ([]Role, string, error) {
+func (c *Client) GetPredefinedRoles(ctx context.Context, params ParamsMap, opts ...uhttp.RequestOption) ([]Role, string, error) {
 	var queryParams url.Values
 	if params != nil {
 		queryParams = createParams(params)
@@ -231,7 +234,7 @@ func (c *Client) GetPredefinedRoles(ctx context.Context, params ParamsMap) ([]Ro
 	}
 
 	var res Response[Role]
-	if err := c.doRequest(ctx, rawURL, &res, queryParams); err != nil {
+	if err := c.doRequest(ctx, http.MethodGet, rawURL, nil, &res, queryParams, opts...); err != nil {
 		return nil, "", err
 	}
 
@@ -242,11 +245,34 @@ func (c *Client) GetPredefinedRoles(ctx context.Context, params ParamsMap) ([]Ro
 	return res.Data, "", nil
 }
 
+// FindPredefinedRole returns the SentinelOne-provided role with that exact name, or nil if there is none.
+// GET /rbac/roles?name=...&predefinedRole=true; the token's user needs a role that can view roles.
+// The GET cache is bypassed, so an outdated or empty answer is never reused.
+func (c *Client) FindPredefinedRole(ctx context.Context, name string) (*Role, error) {
+	roles, _, err := c.GetPredefinedRoles(ctx, ParamsMap{"name": name, "predefinedRole": "true", "limit": "1000"}, uhttp.WithNoCache())
+	if err != nil {
+		return nil, err
+	}
+
+	// Check locally too, so a custom role with the same name is never returned.
+	for i := range roles {
+		if roles[i].PredefinedRole && roles[i].Name == name && roles[i].ID != "" {
+			return &roles[i], nil
+		}
+	}
+	return nil, nil
+}
+
 func createParams(params ParamsMap) url.Values {
 	urlParams := url.Values{}
 
 	for k, v := range params {
 		urlParams.Add(k, v)
+	}
+
+	// Without a limit the API returns small pages, which multiplies the calls per sync.
+	if !urlParams.Has(limitParam) {
+		urlParams.Set(limitParam, defaultPageSize)
 	}
 
 	// this will speed up the execution time.
@@ -255,14 +281,56 @@ func createParams(params ParamsMap) url.Values {
 	return urlParams
 }
 
-// doRequest performs a GET request and decodes the JSON body into res.
+// doRequest performs a request and decodes the JSON body into res.
 //
 // Error handling has two paths depending on what the API returns:
-//   - Non-200 HTTP status (e.g. 401, 403): uhttp intercepts it and returns a gRPC error
+//   - Non-2xx HTTP status (e.g. 401, 403): uhttp intercepts it and returns a gRPC error
 //     derived from the HTTP status code.
 //   - HTTP 200 with errors in the JSON body: uhttp returns no error, so handleJSONErrors
 //     checks the decoded response for API-level errors and maps them to gRPC codes.
-func (c *Client) doRequest(ctx context.Context, rawURL string, res interface{}, queryParams url.Values) error {
+func (c *Client) doRequest(
+	ctx context.Context,
+	method string,
+	rawURL string,
+	body interface{},
+	res interface{},
+	queryParams url.Values,
+	extraOpts ...uhttp.RequestOption,
+) error {
+	return c.send(ctx, method, rawURL, body, res, uhttp.WithJSONResponse, queryParams, extraOpts...)
+}
+
+// doWrite is doRequest for write calls whose success body the connector does not need.
+// A 204 or an empty 2xx body is accepted; a non-empty body is still decoded so errors
+// returned in an HTTP 200 body are still caught.
+func (c *Client) doWrite(ctx context.Context, method string, rawURL string, body interface{}, res interface{}) error {
+	return c.send(ctx, method, rawURL, body, res, withOptionalJSONResponse, nil)
+}
+
+// withOptionalJSONResponse decodes the body like uhttp.WithJSONResponse, except that it accepts
+// a 204 or an empty body. uhttp.WithJSONResponse fails on both when given a non-nil target.
+func withOptionalJSONResponse(res interface{}) uhttp.DoOption {
+	decode := uhttp.WithJSONResponse(res)
+	return func(resp *uhttp.WrapperResponse) error {
+		if resp.StatusCode == http.StatusNoContent || len(bytes.TrimSpace(resp.Body)) == 0 {
+			return nil
+		}
+		return decode(resp)
+	}
+}
+
+// send builds and performs the request, decodes a 2xx body with decoder, and maps non-2xx
+// statuses and errors returned in a 200 body to gRPC codes.
+func (c *Client) send(
+	ctx context.Context,
+	method string,
+	rawURL string,
+	body interface{},
+	res interface{},
+	decoder func(interface{}) uhttp.DoOption,
+	queryParams url.Values,
+	extraOpts ...uhttp.RequestOption,
+) error {
 	parsedURL, err := url.Parse(rawURL)
 	if err != nil {
 		return fmt.Errorf("baton-sentinel-one: failed to parse URL: %w", err)
@@ -271,26 +339,49 @@ func (c *Client) doRequest(ctx context.Context, rawURL string, res interface{}, 
 		parsedURL.RawQuery = queryParams.Encode()
 	}
 
-	req, err := c.httpClient.NewRequest(
-		ctx,
-		http.MethodGet,
-		parsedURL,
+	reqOpts := []uhttp.RequestOption{
 		uhttp.WithAcceptJSONHeader(),
 		uhttp.WithHeader("Authorization", fmt.Sprintf("ApiToken %s", c.token)),
-	)
+	}
+	if body != nil {
+		reqOpts = append(reqOpts, uhttp.WithJSONBody(body))
+	}
+	reqOpts = append(reqOpts, extraOpts...)
+
+	req, err := c.httpClient.NewRequest(ctx, method, parsedURL, reqOpts...)
 	if err != nil {
 		return fmt.Errorf("baton-sentinel-one: failed to build request: %w", err)
 	}
 
-	rawResp, err := c.httpClient.Do(req, uhttp.WithJSONResponse(res))
-	if err != nil {
-		return fmt.Errorf("baton-sentinel-one: request failed: %w", err)
+	var errRes ErrorResponse
+	doOpts := []uhttp.DoOption{uhttp.WithErrorResponse(&errRes)}
+	if res != nil {
+		doOpts = append(doOpts, decoder(res))
 	}
-	defer rawResp.Body.Close()
+
+	rawResp, err := c.httpClient.Do(req, doOpts...)
+	if rawResp != nil {
+		defer rawResp.Body.Close()
+	}
+	if err != nil {
+		return fmt.Errorf("baton-sentinel-one: %s %s failed: %w", method, parsedURL.Path, err)
+	}
 
 	if err := handleJSONErrors(res); err != nil {
+		if method == http.MethodGet {
+			clearCachedError(ctx)
+		}
 		return err
 	}
 
 	return nil
+}
+
+// clearCachedError drops the GET cache after an error returned in an HTTP 200 body.
+// uhttp caches every 200 for an hour, so the SDK's retries, which have no limit during a sync,
+// would keep reading the same error after the API recovered. uhttp can't drop a single entry.
+func clearCachedError(ctx context.Context) {
+	if err := uhttp.ClearCaches(ctx); err != nil {
+		ctxzap.Extract(ctx).Debug("baton-sentinel-one: failed to clear the HTTP cache after an API error", zap.Error(err))
+	}
 }

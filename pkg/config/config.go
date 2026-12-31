@@ -28,6 +28,16 @@ var (
 		field.WithHidden(true),
 		field.WithExportTarget(field.ExportTargetCLIOnly),
 	)
+
+	// The suggested value only pre-fills new connectors in the UI; existing configs without the key stay false.
+	UseRBACField = field.BoolField(
+		"use-rbac",
+		field.WithDisplayName("Use RBAC role assignments"),
+		field.WithDescription("Sync the role each user holds on each account or site, and request or remove it. "+
+			"Replaces the account, site and tenant scope role entitlements, and their grant history ends. Roles held at the tenant level are not synced."),
+		field.WithDefaultValue(false),
+		field.WithSuggestedValue(true),
+	)
 )
 
 //go:generate go run ./gen
@@ -36,6 +46,7 @@ var Config = field.NewConfiguration(
 		APIToken,
 		ManagementConsoleURL,
 		BaseURLField,
+		UseRBACField,
 	},
 	field.WithConnectorDisplayName("SentinelOne"),
 	field.WithHelpUrl("/docs/baton/sentinelone"),

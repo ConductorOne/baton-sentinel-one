@@ -116,6 +116,14 @@
           "isRequired": true
         }
       }
+    },
+    {
+      "name": "use-rbac",
+      "displayName": "Use RBAC role assignments",
+      "description": "Sync the role each user holds on each account or site, and request or remove it. Replaces the account, site and tenant scope role entitlements, and their grant history ends. Roles held at the tenant level are not synced.",
+      "boolField": {
+        "suggestedValue": true
+      }
     }
   ],
   "displayName": "SentinelOne",
