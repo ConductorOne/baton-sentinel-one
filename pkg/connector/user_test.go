@@ -157,21 +157,33 @@ func TestCreateAccountBadRequestWithoutDuplicate(t *testing.T) {
 	}
 }
 
+// When the lookup after a rejected create fails too, the error keeps the lookup's retryable code and both messages.
 func TestCreateAccountConflictLookupError(t *testing.T) {
-	f, client := newTestServer(t)
-	f.users["1"] = &sentinelone.User{ID: "1", Email: "new@example.com", Scope: resourceTypeAccount.Id}
-	f.emailLookupMisses = 1
-	f.emailLookupErrors = 1
+	for _, code := range []int{http.StatusConflict, http.StatusBadRequest} {
+		t.Run(http.StatusText(code), func(t *testing.T) {
+			f, client := newTestServer(t)
+			f.users["1"] = &sentinelone.User{ID: "1", Email: "new@example.com", Scope: resourceTypeAccount.Id}
+			f.emailLookupMisses = 1
+			f.emailLookupErrors = 1
+			f.duplicateStatus = code
 
-	_, _, _, err := userBuilder(client).CreateAccount(context.Background(), accountInfo(t, validAccountFields()), nil)
-	if err == nil {
-		t.Fatal("expected error")
-	}
-	if got := status.Code(err); got != codes.Unavailable {
-		t.Fatalf("code = %v, want Unavailable (%v)", got, err)
-	}
-	if n := strings.Count(err.Error(), "baton-sentinel-one:"); n != 1 {
-		t.Fatalf("prefix count = %d, want 1: %v", n, err)
+			_, _, _, err := userBuilder(client).CreateAccount(context.Background(), accountInfo(t, validAccountFields()), nil)
+			if err == nil {
+				t.Fatal("expected error")
+			}
+			if got := status.Code(err); got != codes.Unavailable {
+				t.Fatalf("code = %v, want Unavailable (%v)", got, err)
+			}
+			for _, want := range []string{"internal error", "email already exists"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error is missing %q: %v", want, err)
+				}
+			}
+			// One prefix for each of the two errors.
+			if n := strings.Count(err.Error(), "baton-sentinel-one:"); n != 2 {
+				t.Fatalf("prefix count = %d, want 2: %v", n, err)
+			}
+		})
 	}
 }
 

@@ -313,7 +313,8 @@ func (u *userResourceType) CreateAccount(
 		if code := status.Code(err); code == codes.AlreadyExists || code == codes.InvalidArgument {
 			existing, lookupErr := u.client.FindUserByEmail(ctx, in.email)
 			if lookupErr != nil {
-				return nil, nil, nil, fmt.Errorf("failed to look up user after rejected create: %w", lookupErr)
+				// lookupErr goes first because its code decides whether the SDK retries.
+				return nil, nil, nil, fmt.Errorf("failed to look up user: %w (after create failed: %w)", lookupErr, err)
 			}
 			if existing != nil {
 				return u.alreadyExists(existing, in)
